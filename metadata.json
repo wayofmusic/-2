@@ -1,0 +1,9 @@
+{
+  "name": "SpeechPro - AI Speaking Coach",
+  "description": "Professional AI-powered public speaking coach with video analysis, psychological counseling, check-in tracking, and points system.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": []
+}

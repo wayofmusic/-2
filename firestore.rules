@@ -1,0 +1,203 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+// Collection: users
+// Document ID: {userId}
+// Fields:
+//   - uid: string (required) - immutable
+//   - displayName: string (optional, size <= 100)
+//   - photoURL: string (optional, url format)
+//   - email: string (optional, email format) - visible only to owner
+//   - points: number (required, >= 0)
+//   - theme: string (optional, in ['light','dark','system'])
+//   - locale: string (optional, size <= 10)
+//   - role: string (required, in ['user','admin'])
+//   - createdAt: timestamp (required) - immutable
+//   - lastCheckInAt: timestamp (optional)
+//   - checkInCount: number (optional, >= 0)
+//
+// Collection: analysis_reports
+// Document ID: {reportId}
+// Fields:
+//   - id: string (optional, size <= 50)
+//   - userId: string (required) - immutable
+//   - title: string (required, size <= 200)
+//   - score: number (required, 0-100)
+//   - content: string (required, size <= 50000)
+//   - tokensUsed: number (optional, >= 0) - immutable on update
+//   - createdAt: timestamp (required) - immutable
+//
+// Collection: chat_sessions
+// Document ID: {sessionId}
+// Fields:
+//   - id: string (optional, size <= 50)
+//   - userId: string (required) - immutable
+//   - title: string (required, size <= 200)
+//   - createdAt: timestamp (required) - immutable
+//   - updatedAt: timestamp (required)
+//
+// Collection: chat_sessions/{sessionId}/messages
+// Document ID: {messageId}
+// Fields:
+//   - id: string (optional, size <= 50)
+//   - sessionId: string (required) - immutable
+//   - userId: string (required) - immutable
+//   - role: string (required, in ['user','model','system'])
+//   - text: string (required, size <= 20000)
+//   - createdAt: timestamp (required) - immutable
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+    
+    // Admin check - User Email from runtime: deff.chai@gmail.com
+    function isAdmin() {
+      return isAuthenticated() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+        (request.auth.token.email == "deff.chai@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserConfig(data) {
+      let allowedKeys = ['uid', 'points', 'role', 'createdAt', 'displayName', 'photoURL', 'email', 'theme', 'locale', 'lastCheckInAt', 'checkInCount'];
+      return hasOnlyAllowedFields(allowedKeys) &&
+             hasRequiredFields(['uid', 'points', 'role', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.points is number && data.points >= 0 &&
+             data.role in ['user', 'admin'] &&
+             data.createdAt is timestamp &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+             (!('photoURL' in data) || (data.photoURL is string && isValidUrl(data.photoURL) && data.photoURL.size() <= 1000)) &&
+             (!('email' in data) || (data.email is string && isValidEmail(data.email) && data.email.size() <= 150)) &&
+             (!('theme' in data) || data.theme in ['light', 'dark', 'system']) &&
+             (!('locale' in data) || (data.locale is string && data.locale.size() <= 10)) &&
+             (!('lastCheckInAt' in data) || data.lastCheckInAt is timestamp) &&
+             (!('checkInCount' in data) || (data.checkInCount is number && data.checkInCount >= 0));
+    }
+
+    function isValidAnalysisReport(data) {
+      let allowedKeys = ['id', 'userId', 'title', 'score', 'content', 'tokensUsed', 'createdAt'];
+      return hasOnlyAllowedFields(allowedKeys) &&
+             hasRequiredFields(['userId', 'title', 'score', 'content', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() <= 200 &&
+             data.score is number && data.score >= 0 && data.score <= 100 &&
+             data.content is string && data.content.size() <= 50000 &&
+             data.createdAt is timestamp &&
+             (!('id' in data) || (data.id is string && data.id.size() <= 50)) &&
+             (!('tokensUsed' in data) || (data.tokensUsed is number && data.tokensUsed >= 0));
+    }
+    
+    function isValidChatSession(data) {
+      let allowedKeys = ['id', 'userId', 'title', 'createdAt', 'updatedAt'];
+      return hasOnlyAllowedFields(allowedKeys) &&
+             hasRequiredFields(['userId', 'title', 'createdAt', 'updatedAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() <= 200 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             (!('id' in data) || (data.id is string && data.id.size() <= 50));
+    }
+    
+    function isValidChatMessage(data, sessionId) {
+      let allowedKeys = ['id', 'sessionId', 'userId', 'role', 'text', 'createdAt'];
+      return hasOnlyAllowedFields(allowedKeys) &&
+             hasRequiredFields(['sessionId', 'userId', 'role', 'text', 'createdAt']) &&
+             data.sessionId == sessionId &&
+             data.userId == request.auth.uid &&
+             data.role in ['user', 'model', 'system'] &&
+             data.text is string && data.text.size() <= 20000 &&
+             data.createdAt is timestamp &&
+             (!('id' in data) || (data.id is string && data.id.size() <= 50));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    
+    match /settings/{docId} {
+      // Allows anyone to read global settings like system prompts, but only admins can write (if they are admin logic allows)
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /users/{userId} {
+      // Only owner can read, as it contains sensitive data like email.
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // On create: must be owner, valid payload, cannot create admin unless already admin
+      allow create: if isOwner(userId) && isValidUserConfig(request.resource.data) && 
+        ((request.resource.data.role == 'user') || isAdmin());
+        
+      // On update: must be owner, valid payload, immutable fields protected, cannot escalate to admin
+      allow update: if (isOwner(userId) || isAdmin()) && isValidUserConfig(request.resource.data) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        (request.resource.data.role == resource.data.role || isAdmin());
+        
+      allow delete: if isAdmin();
+    }
+    
+    match /analysis_reports/{reportId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidAnalysisReport(request.resource.data);
+      allow update: if isAuthenticated() && 
+                    (resource.data.userId == request.auth.uid || isAdmin()) && 
+                    isValidAnalysisReport(request.resource.data) &&
+                    areImmutableFieldsUnchanged(['userId', 'createdAt', 'tokensUsed']);
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /chat_sessions/{sessionId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidChatSession(request.resource.data);
+      allow update: if isAuthenticated() && 
+                    (resource.data.userId == request.auth.uid || isAdmin()) && 
+                    isValidChatSession(request.resource.data) &&
+                    areImmutableFieldsUnchanged(['userId', 'createdAt']);
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      match /messages/{messageId} {
+        // Can read if owns the parent session
+        allow read: if isAuthenticated() && 
+                    (get(/databases/$(database)/documents/chat_sessions/$(sessionId)).data.userId == request.auth.uid || isAdmin());
+        // Can create if they own the message AND the parent session
+        allow create: if isAuthenticated() && isValidChatMessage(request.resource.data, sessionId) &&
+                      (get(/databases/$(database)/documents/chat_sessions/$(sessionId)).data.userId == request.auth.uid);
+        allow update: if false; // Messages should be immutable
+        allow delete: if false; // Don't delete individual messages, delete whole session
+      }
+    }
+  }
+}

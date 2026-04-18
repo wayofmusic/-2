@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account information including points and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique identifier of the user (must match auth.uid)" },
+        "displayName": { "type": "string", "description": "User's display name" },
+        "photoURL": { "type": "string", "description": "User's avatar URL" },
+        "email": { "type": "string", "description": "User's email address" },
+        "points": { "type": "number", "description": "User's current points balance" },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"], "description": "User's theme preference" },
+        "locale": { "type": "string", "description": "User's language preference" },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "User's role" },
+        "createdAt": { "type": "timestamp", "description": "Account creation date" },
+        "lastCheckInAt": { "type": "timestamp", "description": "Date of last check-in" },
+        "checkInCount": { "type": "number", "description": "Total number of successful check-ins" }
+      },
+      "required": ["uid", "points", "role", "createdAt"]
+    },
+    "AnalysisReport": {
+      "title": "AnalysisReport",
+      "description": "A report generated after analyzing a user's speech/video.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Report ID" },
+        "userId": { "type": "string", "description": "Owner of the report" },
+        "title": { "type": "string", "description": "Title of the speech/analysis" },
+        "score": { "type": "number", "description": "Overall score out of 100" },
+        "content": { "type": "string", "description": "Detailed markdown report content" },
+        "tokensUsed": { "type": "number", "description": "Number of tokens consumed for this analysis" },
+        "createdAt": { "type": "timestamp", "description": "Creation date of the report" }
+      },
+      "required": ["userId", "title", "score", "content", "createdAt"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "A psychological coaching session history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Session ID" },
+        "userId": { "type": "string", "description": "Owner of the session" },
+        "title": { "type": "string", "description": "Topic or title of the session" },
+        "createdAt": { "type": "timestamp", "description": "Creation date" },
+        "updatedAt": { "type": "timestamp", "description": "Last updated date" }
+      },
+      "required": ["userId", "title", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message within a ChatSession.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Message ID" },
+        "sessionId": { "type": "string", "description": "ID of the parent chat session" },
+        "userId": { "type": "string", "description": "Owner of the message (the user who owns the session)" },
+        "role": { "type": "string", "enum": ["user", "model", "system"], "description": "Role of the sender" },
+        "text": { "type": "string", "description": "Content of the message" },
+        "createdAt": { "type": "timestamp", "description": "Creation date" }
+      },
+      "required": ["sessionId", "userId", "role", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Stores user profiles with their points and settings."
+    },
+    "/analysis_reports/{reportId}": {
+      "schema": { "$ref": "AnalysisReport" },
+      "description": "Stores speech evaluation reports."
+    },
+    "/chat_sessions/{sessionId}": {
+      "schema": { "$ref": "ChatSession" },
+      "description": "Stores psychological coaching sessions."
+    },
+    "/chat_sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "Messages belonging to a specific chat session."
+    }
+  }
+}

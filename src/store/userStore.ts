@@ -4,6 +4,9 @@ import { User } from 'firebase/auth';
 interface UserProfile {
   uid: string;
   points: number;
+  credits?: number;
+  tier?: 'regular' | 'vip';
+  vipExpiresAt?: any;
   role: 'user' | 'admin';
   displayName?: string;
   photoURL?: string;

@@ -7,6 +7,12 @@ export interface AIConfig {
     customBaseUrl: string;
     customApiKey: string;
     customModel: string;
+    
+    // Paid Tier
+    isPaidEnabled: boolean;
+    paidBaseUrl: string;
+    paidApiKey: string;
+    paidModel: string;
 }
 
 export async function getGlobalAIConfig(): Promise<AIConfig> {
@@ -22,18 +28,45 @@ export async function getGlobalAIConfig(): Promise<AIConfig> {
         apiType: 'google',
         customBaseUrl: '',
         customApiKey: '',
-        customModel: ''
+        customModel: '',
+        isPaidEnabled: false,
+        paidBaseUrl: '',
+        paidApiKey: '',
+        paidModel: ''
     };
 }
 
-export async function createAIClient(config?: AIConfig) {
-    if (!config) {
-        config = await getGlobalAIConfig();
+export async function getEffectiveAIConfig(): Promise<{ 
+    baseUrl: string; 
+    apiKey: string; 
+    model: string; 
+    isNativeGemini: boolean;
+}> {
+    const config = await getGlobalAIConfig();
+    
+    // Paid Tier testing has highest priority if enabled
+    if (config.isPaidEnabled && config.paidApiKey) {
+        return {
+            baseUrl: config.paidBaseUrl || 'https://api.openai.com/v1',
+            apiKey: config.paidApiKey,
+            model: config.paidModel || 'gpt-4o',
+            isNativeGemini: false
+        };
     }
 
-    if (config.apiType === 'custom') {
-        // Use custom endpoint logic here
+    if (config.apiType === 'custom' && config.customApiKey) {
+        return {
+            baseUrl: config.customBaseUrl || 'https://api.openai.com/v1',
+            apiKey: config.customApiKey,
+            model: config.customModel || 'gpt-4o',
+            isNativeGemini: false
+        };
     }
 
-    return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    return {
+        baseUrl: '',
+        apiKey: process.env.GEMINI_API_KEY || '',
+        model: 'gemini-3.1-pro-preview',
+        isNativeGemini: true
+    };
 }

@@ -62,10 +62,36 @@
 
   /* Custom Markdown Strong Styling */
   .prose strong {
-    @apply text-primary font-bold px-1 rounded bg-primary/10;
+    @apply text-foreground font-bold px-1 rounded bg-primary/20;
   }
   .prose h1, .prose h2, .prose h3, .prose h4 {
-    @apply font-serif text-foreground;
+    @apply font-sans text-foreground font-semibold;
+  }
+  .prose {
+    @apply text-foreground/90;
+  }
+  .prose ol > li::marker, 
+  .prose ul > li::marker {
+    @apply text-foreground font-medium opacity-100;
+  }
+  .prose li {
+    @apply text-foreground/90;
+  }
+
+  /* Custom Scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full hover:bg-muted-foreground/30 transition-colors;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
 }
 

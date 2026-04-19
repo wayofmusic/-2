@@ -4,18 +4,19 @@ import { useUserStore } from "@/store/userStore";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { auth, db, handleFirestoreError, OperationType } from "@/lib/firebase";
-import { doc, updateDoc, getDoc } from "firebase/firestore";
+import { doc, updateDoc, getDoc, increment } from "firebase/firestore";
 import { toast } from "sonner";
 import { Upload, Mic, Loader2, FileVideo, X } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import { GoogleGenAI } from "@google/genai";
+import { MEMBERSHIP_CONFIG } from "@/constants/membership";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const TOKEN_COST = 20;
 
 export default function VideoAnalysis() {
   const { t } = useTranslation();
   const { user, profile } = useUserStore();
+  const tokenCost = profile?.tier === 'vip' ? MEMBERSHIP_CONFIG.ANALYSIS_COST_VIP : MEMBERSHIP_CONFIG.ANALYSIS_COST_REGULAR;
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<string | null>(null);
   
@@ -68,7 +69,7 @@ export default function VideoAnalysis() {
     }
 
     if (!user || !profile) return;
-    if (profile.points < TOKEN_COST) {
+    if (profile.points < tokenCost) {
       toast.error(t('not_enough_points'));
       return;
     }
@@ -81,13 +82,13 @@ export default function VideoAnalysis() {
     try {
       // Deduct points FIRST
       await updateDoc(doc(db, 'users', user.uid), {
-        points: profile.points - TOKEN_COST
+        points: profile.points - tokenCost,
+        credits: increment(tokenCost)
       });
 
       // Upload to Gemini files API using standard Blob functionality
       const uploadResult = await ai.files.upload({
         file: file,
-        mimeType: file.type,
       });
 
       toast.loading("大模型正在进行素材拆帧与特征转换...", { id: toastId });
@@ -145,8 +146,8 @@ export default function VideoAnalysis() {
     <div className="space-y-12">
        <div>
         <span className="text-xs uppercase tracking-[2px] text-primary mb-6 block">演讲分析</span>
-        <h2 className="text-[32px] font-serif font-light mb-2">教练评测</h2>
-        <p className="text-muted-foreground italic font-serif">上传您的演讲视频或音频。我们的 Gemini AI 将分析您的表现并提供可操作的反馈。</p>
+        <h2 className="text-[32px] font-sans font-light mb-2">教练评测</h2>
+        <p className="text-foreground/80 font-sans">上传您的演讲视频或音频。演说大师将深度分析您的表现并提供可操作的反馈。</p>
       </div>
 
       <Card>
@@ -169,7 +170,7 @@ export default function VideoAnalysis() {
                 </button>
               </div>
               <div className="text-center pointer-events-none">
-                <h3 className="font-serif text-lg text-foreground truncate max-w-[280px]" title={file.name}>{file.name}</h3>
+                <h3 className="font-sans text-lg text-foreground truncate max-w-[280px]" title={file.name}>{file.name}</h3>
                 <p className="text-sm font-mono text-muted-foreground">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
               </div>
             </div>
@@ -178,7 +179,7 @@ export default function VideoAnalysis() {
               <div className={`w-16 h-16 border rounded-none flex items-center justify-center mb-6 transition-colors ${dragActive ? 'border-primary bg-primary/10' : 'border-border'}`}>
                  <Upload className={`w-6 h-6 transition-colors ${dragActive ? 'text-primary' : 'text-muted-foreground'}`} />
               </div>
-              <h3 className="text-lg font-serif mb-2">拖放文件或点击此处上传</h3>
+              <h3 className="text-lg font-sans mb-2">拖放文件或点击此处上传</h3>
               <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2">支持 MP4, MOV, WAV, MP3</p>
             </div>
           )}
@@ -187,7 +188,7 @@ export default function VideoAnalysis() {
         <div className="px-8 pb-8 flex justify-center">
           <Button onClick={(e) => { e.stopPropagation(); handleUploadAndAnalyze(); }} disabled={loading || !file} size="lg" className="min-w-[200px] text-sm">
             {loading ? <Loader2 className="w-4 h-4 mr-3 animate-spin" /> : <Mic className="w-4 h-4 mr-3" />}
-            {loading ? "深度分析中..." : `开始进行深度分析 (-${TOKEN_COST} 积分)`}
+            {loading ? "深度分析中..." : `开始进行深度分析 (-${tokenCost} 积分)`}
           </Button>
         </div>
       </Card>
@@ -198,12 +199,12 @@ export default function VideoAnalysis() {
           <div className="bg-card border border-border p-8 mb-6">
             <div className="flex justify-between items-center mb-8 pb-4 border-b border-border">
               <div>
-                <h2 className="font-serif text-2xl font-light text-foreground m-0">深度评估报告</h2>
-                <small className="text-muted-foreground uppercase tracking-wider text-xs mt-2 block">刚刚 • AI 深度解析实时生成</small>
+                <h2 className="font-sans text-2xl font-light text-foreground m-0">深度评估报告</h2>
+                <small className="text-muted-foreground uppercase tracking-wider text-xs mt-2 block">刚刚 • 演说大师深度解析实时生成</small>
               </div>
             </div>
             
-            <div className="prose prose-sm dark:prose-invert max-w-none text-muted-foreground">
+            <div className="prose prose-sm dark:prose-invert max-w-none text-foreground/90 leading-relaxed font-sans mt-4">
               <ReactMarkdown>{report}</ReactMarkdown>
             </div>
           </div>
@@ -213,7 +214,7 @@ export default function VideoAnalysis() {
             <div className="text-sm font-mono text-primary leading-relaxed">
               处理模式：多模态真机解析 (Multimodal Analysis)<br/>
               模型成本基准：¥ 1.00 (Gemini 3.1 Tier1)<br/>
-              用户账户扣除：20 积分<br/>
+              用户账户扣除：{tokenCost} 积分<br/>
               运行状态：平台已确认
             </div>
           </div>

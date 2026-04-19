@@ -10,6 +10,8 @@
         "photoURL": { "type": "string", "description": "User's avatar URL" },
         "email": { "type": "string", "description": "User's email address" },
         "points": { "type": "number", "description": "User's current points balance" },
+        "tier": { "type": "string", "enum": ["regular", "vip"], "description": "User membership tier" },
+        "vipExpiresAt": { "type": "timestamp", "description": "VIP membership expiration date" },
         "theme": { "type": "string", "enum": ["light", "dark", "system"], "description": "User's theme preference" },
         "locale": { "type": "string", "description": "User's language preference" },
         "role": { "type": "string", "enum": ["user", "admin"], "description": "User's role" },

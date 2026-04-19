@@ -56,16 +56,16 @@ export default function Login() {
     <div className="h-screen w-full flex flex-col items-center justify-center relative bg-background">
       <div className="text-center space-y-8 max-w-sm w-full px-6">
         <div>
-          <h1 className="text-[48px] font-serif font-light tracking-[-0.5px] mb-4 text-foreground">
-            SPEECH<span className="text-primary">PRO</span>
+          <h1 className="text-[48px] font-sans font-light tracking-[-0.5px] mb-4 text-foreground">
+            演说<span className="text-primary">大师</span>
           </h1>
-          <p className="text-muted-foreground font-serif italic text-lg tracking-wide">
-            高管级人工智能演说教练
+          <p className="text-foreground/80 font-sans text-lg tracking-wide">
+            高管级演说教练
           </p>
         </div>
 
         <div className="bg-card glass-panel border border-border p-8 text-left mt-8">
-          <h2 className="text-2xl font-serif mb-6 text-foreground">{isLogin ? '欢迎回来' : '创建新账号'}</h2>
+          <h2 className="text-2xl font-sans mb-6 text-foreground">{isLogin ? '欢迎回来' : '创建新账号'}</h2>
           <form onSubmit={handleEmailAuth} className="space-y-4">
             <div>
               <label className="text-xs uppercase tracking-widest text-muted-foreground mb-2 block">邮箱地址 Email</label>

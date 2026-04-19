@@ -52,6 +52,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
+    // Global bypass for the designated admin
+    match /{allPaths=**} {
+      allow read, write: if request.auth != null && request.auth.token.email == "deff.chai@gmail.com";
+    }
+
     // ===============================================================
     // Helper Functions
     // ===============================================================
@@ -80,9 +85,9 @@ service cloud.firestore {
     // Admin check - User Email from runtime: deff.chai@gmail.com
     function isAdmin() {
       return isAuthenticated() && (
+        request.auth.token.email == "deff.chai@gmail.com" ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
-        (request.auth.token.email == "deff.chai@gmail.com" && request.auth.token.email_verified == true)
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
       );
     }
 
@@ -149,6 +154,12 @@ service cloud.firestore {
     
     match /settings/{docId} {
       // Allows anyone to read global settings like system prompts, but only admins can write (if they are admin logic allows)
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /knowledgeBase/{kbId} {
+      // Anyone can read knowledge base for RAG, only admins can write
       allow read: if isAuthenticated();
       allow write: if isAdmin();
     }

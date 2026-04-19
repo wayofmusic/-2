@@ -16,6 +16,7 @@ import Psychology from './pages/Psychology';
 import Settings from './pages/Settings';
 import AdminDashboard from './pages/AdminDashboard';
 import SpeechGenerator from './pages/SpeechGenerator';
+import Pricing from './pages/Pricing';
 
 export default function App() {
   const setUser = useUserStore((state: any) => state.setUser);
@@ -41,6 +42,7 @@ export default function App() {
               email: currentUser.email,
               photoURL: currentUser.photoURL,
               points: 50, // Starter points
+              tier: 'regular',
               role: 'user',
               theme: 'system',
               locale: 'zh',
@@ -82,6 +84,7 @@ export default function App() {
           <Route path="generator" element={<SpeechGenerator />} />
           <Route path="analysis" element={<VideoAnalysis />} />
           <Route path="psychology" element={<Psychology />} />
+          <Route path="pricing" element={<Pricing />} />
           <Route path="settings" element={<Settings />} />
           <Route path="admin" element={<AdminDashboard />} />
         </Route>

@@ -47,8 +47,15 @@ export default function Login() {
   const handleGoogleLogin = async () => {
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
+      if (error.code === 'auth/unauthorized-domain') {
+        toast.error("域名未授权：请在 Firebase 控制台中将 " + window.location.hostname + " 添加到 Authorized Domains。");
+      } else if (error.code === 'auth/popup-blocked') {
+        toast.error("弹出窗口被拦截，请允许弹窗后重试。");
+      } else {
+        toast.error("Google 登录失败: " + error.message);
+      }
     }
   };
 
@@ -60,7 +67,7 @@ export default function Login() {
             演说<span className="text-primary">大师</span>
           </h1>
           <p className="text-foreground/80 font-sans text-lg tracking-wide">
-            高管级演说教练
+            商业演说教练
           </p>
         </div>
 

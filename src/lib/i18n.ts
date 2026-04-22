@@ -31,7 +31,7 @@ const resources = {
       "app_name": "演说教练 SpeechPro",
       "login_with_google": "使用 Google 登录",
       "logout": "退出登录",
-      "dashboard": "仪表盘",
+      "dashboard": "演讲者档案",
       "coaching": "视频点评",
       "psychology": "心理疏导",
       "settings": "设置与积分",

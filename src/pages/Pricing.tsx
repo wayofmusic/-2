@@ -17,15 +17,25 @@ export default function Pricing() {
     if (!user) return;
     setLoading('vip');
     try {
-      const expiresAt = addYears(new Date(), 1);
-      await updateDoc(doc(db, 'users', user.uid), {
-        tier: 'vip',
-        vipExpiresAt: expiresAt,
-        points: increment(MEMBERSHIP_CONFIG.VIP_POINTS_BONUS)
+      const response = await fetch('/api/payment/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'vip',
+          amount: MEMBERSHIP_CONFIG.VIP_YEARLY_PRICE,
+          userId: user.uid
+        })
       });
-      toast.success("恭喜！您已成功升级为 VIP 会员，3000 积分已向您的账户发放。");
-    } catch (e) {
-      toast.error("购买失败，请稍后重试");
+      
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error(data.error || "无法创建支付订单");
+      }
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e.message || "支付跳转失败，请检查配置");
     } finally {
       setLoading(null);
     }
@@ -35,12 +45,25 @@ export default function Pricing() {
     if (!user) return;
     setLoading('recharge');
     try {
-      await updateDoc(doc(db, 'users', user.uid), {
-        points: increment(MEMBERSHIP_CONFIG.RECHARGE_POINTS)
+      const response = await fetch('/api/payment/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'points',
+          amount: 10, // ¥10.00
+          userId: user.uid
+        })
       });
-      toast.success("充值成功！100 积分已存入您的账户。");
-    } catch (e) {
-      toast.error("充值失败，请稍后重试");
+      
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error(data.error || "无法创建支付订单");
+      }
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e.message || "支付跳转失败，请检查配置");
     } finally {
       setLoading(null);
     }

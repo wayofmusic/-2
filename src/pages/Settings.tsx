@@ -178,27 +178,6 @@ export default function Settings() {
             </Button>
           </CardContent>
         </Card>
-
-        {/* Billing & Tier */}
-        <Card className="border border-border bg-card">
-          <CardHeader className="border-b border-border/20">
-            <CardTitle className="flex items-center gap-3 text-sm">
-              <CreditCard className="w-4 h-4" /> 账单与等级
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="bg-background border border-primary/20 p-6 mb-6 rounded-md relative overflow-hidden">
-               <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-2xl -translate-y-12 translate-x-12"></div>
-               <h4 className="m-0 text-primary uppercase text-xs tracking-[2px] mb-2 font-bold relative z-10">铂金行政会员</h4>
-               <p className="text-sm font-sans my-4 text-foreground/80 relative z-10">无限次演说大师评测 • 高优先级推理请求 • 专属成长仪表盘</p>
-               <div className="text-[24px] font-sans text-foreground relative z-10">¥199 <span className="text-sm text-muted-foreground">/ 月</span></div>
-            </div>
-            <div className="flex gap-4">
-              <Button onClick={buyPoints} className="flex-1">购买积分 (¥30)</Button>
-              <Button onClick={buyPoints} variant="outline" className="flex-1 border-primary text-primary hover:bg-primary hover:text-primary-foreground">升级等级</Button>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </div>
   )

@@ -50,8 +50,7 @@ export default function Dashboard() {
     <div className="space-y-12 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row md:items-end justify-between items-start gap-4">
         <div>
-          <span className="text-xs uppercase tracking-[2px] text-primary mb-6 display-block">演讲者档案</span>
-          <h2 className="text-[32px] font-sans font-light mb-2">仪表盘</h2>
+          <h2 className="text-[32px] font-sans font-light mb-2">演讲者档案</h2>
           <p className="text-foreground/80 font-sans">欢迎回来，{profile?.displayName || '演讲者'}。准备好提升自己了吗？</p>
         </div>
         <div>
@@ -66,70 +65,72 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-border mx-6 my-2 px-0 py-4">
-            <span className="text-xs uppercase tracking-[2px] text-muted-foreground">全球排名等级</span>
-            <span className="text-xs uppercase tracking-[2px] text-primary">{rankInfo.percentage}</span>
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="text-4xl font-sans font-light text-foreground min-h-[40px] whitespace-nowrap overflow-hidden text-ellipsis leading-tight tracking-tight max-w-[200px]" title={rankInfo.title} style={{fontSize: rankInfo.title.length > 4 ? '1.875rem' : '2.25rem'}}>{rankInfo.title}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-border mx-6 my-2 px-0 py-4">
-            <span className="text-xs uppercase tracking-[2px] text-muted-foreground">账号学分</span>
-            <Trophy className="w-4 h-4 text-primary" />
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="text-4xl font-sans font-light text-foreground">{profile?.credits || 0}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-border mx-6 my-2 px-0 py-4">
-            <span className="text-xs uppercase tracking-[2px] text-muted-foreground">账户积分</span>
-            <Coins className="w-4 h-4 text-primary" />
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="text-4xl font-sans font-light text-foreground">{profile?.points || 0}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-border mx-6 my-2 px-0 py-4">
-            <span className="text-xs uppercase tracking-[2px] text-muted-foreground">连续打卡</span>
-            <CalendarCheck className="w-4 h-4 text-primary" />
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="text-4xl font-sans font-light text-foreground">{profile?.checkInCount || 0} <span className="text-sm font-sans text-muted-foreground font-normal">天</span></div>
-          </CardContent>
-        </Card>
+        {[
+          { label: "全球排名等级", value: rankInfo.title, extra: rankInfo.percentage, color: "bg-primary/40", icon: null },
+          { label: "账号学分", value: profile?.credits || 0, extra: null, color: "bg-primary/40", icon: <Trophy className="w-5 h-5 text-primary/60" /> },
+          { label: "账户积分", value: profile?.points || 0, extra: null, color: "bg-primary/40", icon: <Coins className="w-5 h-5 text-primary/60" /> },
+          { label: "连续打卡", value: profile?.checkInCount || 0, extra: "天", color: "bg-primary/40", icon: <CalendarCheck className="w-5 h-5 text-primary/60" /> }
+        ].map((item, idx) => (
+          <Card key={idx} className="border-none shadow-xl bg-card/50 backdrop-blur-sm overflow-hidden hover:translate-y-[-4px] transition-all duration-300 relative">
+            <div className={`absolute top-0 left-0 w-1 h-full ${item.color}`} />
+            <CardHeader className="pb-0 px-8 pt-8 items-start space-y-2">
+              <div className="flex items-center gap-2 w-full">
+                {item.icon}
+                <span className="text-base font-sans font-bold uppercase tracking-[2px] text-muted-foreground">{item.label}</span>
+                {item.extra && !isNaN(Number(item.value)) ? (
+                   <span className="ml-auto text-base font-sans font-bold text-muted-foreground">{item.extra}</span>
+                ) : item.extra ? (
+                  <span className="ml-auto text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full tracking-widest">{item.extra}</span>
+                ) : null}
+              </div>
+            </CardHeader>
+            <CardContent className="px-8 pb-8 pt-4">
+              <div className="flex items-baseline gap-2">
+                <span className={`${typeof item.value === 'string' && item.value.length > 6 ? 'text-2xl md:text-3xl' : 'text-4xl'} font-sans font-bold text-foreground tracking-tight`}>
+                  {item.value}
+                </span>
+                {item.extra && !isNaN(Number(item.value)) && (
+                   <span className="text-base font-sans font-semibold text-muted-foreground">{item.extra}</span>
+                )}
+              </div>
+              <div className="w-12 h-1.5 bg-primary/20 rounded-full mt-4" />
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      <Card className="bg-card">
-        <CardHeader className="border-b border-border">
-          <CardTitle className="flex items-center gap-3">
-            <CalendarCheck className="w-4 h-4 text-primary" />
+      <Card className="bg-card/40 border-none shadow-xl backdrop-blur-sm">
+        <CardHeader className="border-b border-border/50 px-8 py-6">
+          <CardTitle className="flex items-center gap-3 text-lg font-sans font-bold">
+            <div className="p-2 bg-primary/10 rounded-lg">
+              <CalendarCheck className="w-5 h-5 text-primary" />
+            </div>
             每日仪式
           </CardTitle>
         </CardHeader>
-        <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div>
-              <div className="grid grid-cols-7 gap-2 my-2">
+        <CardContent className="p-8">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+            <div className="space-y-6">
+              <div className="flex flex-wrap gap-3">
                  {[1,2,3,4,5,6,7].map(d => (
-                   <div key={d} className={`w-8 h-8 flex items-center justify-center text-xs border border-border ${profile?.checkInCount && d <= (profile.checkInCount % 7 || 7) ? 'bg-primary text-background border-primary' : 'text-muted-foreground'}`}>
-                     D{d}
+                   <div key={d} className={`w-12 h-12 flex flex-col items-center justify-center rounded-xl border border-border transition-all duration-300 ${profile?.checkInCount && d <= (profile.checkInCount % 7 || 7) ? 'bg-primary text-background border-primary shadow-lg shadow-primary/20' : 'bg-muted/30 text-muted-foreground'}`}>
+                     <span className="text-[10px] font-bold opacity-60 uppercase mb-0.5">D{d}</span>
+                     <div className={`w-1 h-1 rounded-full ${profile?.checkInCount && d <= (profile.checkInCount % 7 || 7) ? 'bg-background' : 'bg-muted-foreground/30'}`} />
                    </div>
                  ))}
               </div>
-              <p className="text-sm text-foreground/80 mt-4 font-sans">
-                {canCheckIn ? "今日签到可获得 10 积分，保持您的卓越发声习惯。" : "今日已完成签到。"}
+              <p className="text-base text-foreground/70 font-sans font-medium flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-primary" />
+                {canCheckIn ? "今日签到可获得 10 积分，保持您的卓越发声习惯。" : "今日已完成签到，明天继续努力。"}
               </p>
             </div>
-            <Button onClick={handleCheckIn} disabled={!canCheckIn || loading} className="w-full md:w-auto">
-              {canCheckIn ? "立即签到" : "已完成"}
+            <Button 
+              onClick={handleCheckIn} 
+              disabled={!canCheckIn || loading} 
+              size="lg"
+              className={`rounded-2xl px-12 h-14 font-bold text-lg transition-all duration-300 ${!canCheckIn ? 'bg-muted text-muted-foreground grayscale cursor-not-allowed' : 'shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-[0.98]'}`}
+            >
+              {loading ? "处理中..." : canCheckIn ? "立即签到" : "明日再战"}
             </Button>
           </div>
         </CardContent>

@@ -287,12 +287,13 @@ export default function SpeechGenerator() {
               await saveChatSession(user.uid, 'speech', sessionId, title, messages, { generatedScript: contentBuffer });
             }
         } else {
-            const model = ai.getGenerativeModel({ model: config.model });
-            const result = await model.generateContentStream(finalPrompt);
-            for await (const chunk of result.stream) {
-                const chunkText = chunk.text();
-                if (chunkText) {
-                    contentBuffer += chunkText;
+            const stream = await ai.models.generateContentStream({
+                model: config.model,
+                contents: finalPrompt
+            });
+            for await (const chunk of stream) {
+                if (chunk.text) {
+                    contentBuffer += chunk.text;
                     setGeneratedScript(contentBuffer);
                 }
             }

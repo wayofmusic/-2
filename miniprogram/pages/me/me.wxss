@@ -9,3 +9,11 @@
 .form-card { margin-top: 24rpx; }
 .field-label { margin: 26rpx 6rpx 12rpx; color: #5d4a2c; font-size: 25rpx; font-weight: 700; }
 .danger { color: #9f2a24; background: rgba(159, 42, 36, 0.08); }
+
+@media (prefers-color-scheme: dark) {
+  .stat { background: #19140f; border-color: rgba(240,201,107,.16); }
+  .stat text:first-child { color: #fff4dd; }
+  .stat text:last-child { color: #9f9482; }
+  .field-label { color: #d8cbb6; }
+  .danger { color: #ffaaa3; background: rgba(255, 112, 100, 0.12); }
+}

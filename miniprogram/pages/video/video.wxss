@@ -24,3 +24,20 @@
 .md-inline-strong { color: #1f160c; font-weight: 900; }
 .md-inline-em { color: #7a5609; font-style: normal; }
 .md-inline-code { margin: 0 4rpx; padding: 2rpx 8rpx; border-radius: 8rpx; background: rgba(0,0,0,.06); color: #7a5609; font-family: monospace; }
+
+@media (prefers-color-scheme: dark) {
+  .video-hero { background: linear-gradient(135deg, #070604 0%, #271b09 54%, #8f6509 100%); }
+  .file-box { background: #211a13; border-color: rgba(240,201,107,.28); }
+  .file-name { color: #fff4dd; }
+  .file-meta { color: #9f9482; }
+  .mini-btn { background: rgba(240,201,107,.14); color: #f0c96b; }
+  .report-body { background: linear-gradient(180deg, #211a13 0%, #17120d 100%); border-color: rgba(240,201,107,.16); color: #f3eadb; }
+  .md-h, .md-inline-strong { color: #fff4dd; }
+  .md-h1 { border-bottom-color: rgba(240,201,107,.22); }
+  .md-h3, .md-inline-em, .md-inline-code { color: #f0c96b; }
+  .md-p, .md-list-content { color: #f3eadb; }
+  .md-list-marker { color: #f0c96b; }
+  .md-quote { background: rgba(240,201,107,.10); border-left-color: #d5a226; color: #d8cbb6; }
+  .md-hr { background: rgba(240,201,107,.20); }
+  .md-inline-code { background: rgba(255,255,255,.08); }
+}

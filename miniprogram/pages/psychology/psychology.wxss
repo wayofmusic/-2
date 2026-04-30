@@ -11,3 +11,7 @@
   font-weight: 700;
   letter-spacing: 2rpx;
 }
+
+@media (prefers-color-scheme: dark) {
+  .message-label { color: #f0c96b; }
+}

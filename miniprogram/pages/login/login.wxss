@@ -5,3 +5,7 @@
   line-height: 1.5;
   text-align: center;
 }
+
+@media (prefers-color-scheme: dark) {
+  .login-page .tip { color: #9f9482; }
+}

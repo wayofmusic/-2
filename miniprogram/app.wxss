@@ -147,3 +147,24 @@ page {
   border: 1rpx solid rgba(184, 134, 11, 0.14);
   color: #2b2419;
 }
+
+.markdown-body { color: inherit; line-height: 1.72; white-space: normal; }
+.chat-markdown { font-size: 28rpx; }
+.md-h { margin: 24rpx 0 12rpx; color: #1f160c; font-weight: 900; line-height: 1.38; }
+.md-h1 { font-size: 36rpx; padding-bottom: 12rpx; border-bottom: 2rpx solid rgba(184, 134, 11, 0.16); }
+.md-h2 { font-size: 32rpx; }
+.md-h3 { font-size: 29rpx; color: #7a5609; }
+.md-p { margin: 10rpx 0; color: inherit; white-space: pre-wrap; }
+.md-list { margin: 10rpx 0 16rpx; }
+.md-list-item { display: flex; align-items: flex-start; margin: 10rpx 0; }
+.md-list-marker { flex: 0 0 42rpx; color: #b8860b; font-weight: 900; line-height: 1.72; }
+.md-list-content { flex: 1; color: inherit; line-height: 1.72; }
+.md-quote { margin: 16rpx 0; padding: 16rpx 20rpx; border-left: 8rpx solid #d5a226; border-radius: 16rpx; background: rgba(213, 162, 38, 0.10); color: #6a573d; }
+.md-hr { height: 2rpx; margin: 22rpx 0; background: rgba(184, 134, 11, 0.18); }
+.md-inline-text { color: inherit; }
+.md-inline-strong { color: #1f160c; font-weight: 900; }
+.md-inline-em { color: #7a5609; font-style: normal; }
+.md-inline-code { margin: 0 4rpx; padding: 2rpx 8rpx; border-radius: 8rpx; background: rgba(0, 0, 0, 0.06); color: #7a5609; font-family: monospace; }
+.message.user .md-inline-strong,
+.message.user .md-inline-em,
+.message.user .md-inline-code { color: #3f2d0c; }

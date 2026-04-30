@@ -11,7 +11,25 @@
     <scroll-view class="message-list" scroll-y="true" scroll-into-view="bottom-anchor">
       <view wx:for="{{messages}}" wx:key="index" class="message {{item.role === 'user' ? 'user' : 'assistant'}}">
         <view class="message-label">{{item.role === 'user' ? '我' : '演说教练'}}</view>
-        <view>{{item.text}}</view>
+        <view class="markdown-body chat-markdown">
+          <block wx:for="{{item.blocks}}" wx:key="index" wx:for-item="block">
+            <view wx:if="{{block.type === 'divider'}}" class="{{block.className}}"></view>
+            <view wx:elif="{{block.type === 'list'}}" class="{{block.className}}">
+              <view wx:for="{{block.items}}" wx:key="index" wx:for-item="listItem" class="md-list-item">
+                <text class="md-list-marker">{{listItem.marker}}</text>
+                <view class="md-list-content">
+                  <text wx:for="{{listItem.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+                </view>
+              </view>
+            </view>
+            <view wx:elif="{{block.type === 'quote'}}" class="{{block.className}}">
+              <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+            </view>
+            <view wx:else class="{{block.className}}">
+              <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+            </view>
+          </block>
+        </view>
       </view>
       <view id="bottom-anchor"></view>
     </scroll-view>
@@ -23,7 +41,25 @@
 
   <view wx:if="{{generatedScript}}" class="card">
     <view class="card-title">正式讲稿</view>
-    <view class="result">{{generatedScript}}</view>
+    <view class="result markdown-body">
+      <block wx:for="{{generatedScriptBlocks}}" wx:key="index" wx:for-item="block">
+        <view wx:if="{{block.type === 'divider'}}" class="{{block.className}}"></view>
+        <view wx:elif="{{block.type === 'list'}}" class="{{block.className}}">
+          <view wx:for="{{block.items}}" wx:key="index" wx:for-item="listItem" class="md-list-item">
+            <text class="md-list-marker">{{listItem.marker}}</text>
+            <view class="md-list-content">
+              <text wx:for="{{listItem.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:elif="{{block.type === 'quote'}}" class="{{block.className}}">
+          <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+        </view>
+        <view wx:else class="{{block.className}}">
+          <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+        </view>
+      </block>
+    </view>
     <button class="secondary-btn" bindtap="copyScript">复制讲稿</button>
   </view>
 </view>

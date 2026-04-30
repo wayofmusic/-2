@@ -15,7 +15,7 @@ export default function Sidebar() {
   };
 
   const navItems = [
-    { to: '/dashboard', icon: LayoutDashboard, label: '仪表盘' },
+    { to: '/dashboard', icon: LayoutDashboard, label: '演讲者档案' },
     { to: '/generator', icon: FileText, label: '讲稿生成' },
     { to: '/analysis', icon: Video, label: '分析评测' },
     { to: '/psychology', icon: MessageSquareHeart, label: '心理疏导' },

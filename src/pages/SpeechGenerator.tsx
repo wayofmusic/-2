@@ -131,13 +131,47 @@ export default function SpeechGenerator() {
         if (promptConfig.speech_generator_chat_prompt) promptTemplate = promptConfig.speech_generator_chat_prompt;
       } catch (e) {}
 
-      const finalPrompt = promptTemplate.replace(/{chatHistory}/g, chatHistoryStr);
-      const response = await speechFinalize(finalPrompt);
-      setGeneratedScript(response.text);
-      if (user && sessionId) {
-        const title = messages.length > 1 ? messages[1].text.substring(0, 20) : '新演说';
-        await saveChatSession(user.uid, 'speech', sessionId, title, messages, { generatedScript: response.text });
-      }
+            while (!done) {
+                const { value, done: doneReading } = await reader.read();
+                done = doneReading;
+                if (value) {
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || "";
+                    for (const line of lines) {
+                        if (line.trim().startsWith('data: ') && line.trim() !== 'data: [DONE]') {
+                            try {
+                                const parsed = JSON.parse(line.trim().substring(6));
+                                const content = parsed.choices?.[0]?.delta?.content || "";
+                                if (content) {
+                                    contentBuffer += content;
+                                    setGeneratedScript(contentBuffer);
+                                }
+                            } catch (e) { }
+                        }
+                    }
+                }
+            }
+            if (user && sessionId) {
+              const title = messages.length > 1 ? messages[1].text.substring(0, 20) : "新演说";
+              await saveChatSession(user.uid, 'speech', sessionId, title, messages, { generatedScript: contentBuffer });
+            }
+        } else {
+            const stream = await ai.models.generateContentStream({
+                model: config.model,
+                contents: finalPrompt
+            });
+            for await (const chunk of stream) {
+                if (chunk.text) {
+                    contentBuffer += chunk.text;
+                    setGeneratedScript(contentBuffer);
+                }
+            }
+            if (user && sessionId) {
+              const title = messages.length > 1 ? messages[1].text.substring(0, 20) : "新演说";
+              await saveChatSession(user.uid, 'speech', sessionId, title, messages, { generatedScript: contentBuffer });
+            }
+        }
     } catch (e) {
       console.error(e);
       toast.error('生成失败');

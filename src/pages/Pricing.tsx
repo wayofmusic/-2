@@ -15,23 +15,60 @@ export default function Pricing() {
   const [loading, setLoading] = useState<CheckoutTarget>(null);
   const [activeOrder, setActiveOrder] = useState<PaymentOrder | null>(null);
 
-  const getOrderDisplaySubject = (order: PaymentOrder) => {
-    if (order.product_code === 'points_100') return '充值点数（100点）';
-    if (order.product_code === 'points_300') return '充值点数（300点）';
-    if (order.product_code === 'points_1200') return '充值点数（1200点）';
-    if (order.product_code === 'vip_yearly') return '充值一年会员（赠送3000点）';
-    return order.subject;
+  const handleBuyVip = async () => {
+    if (!user) return;
+    setLoading('vip');
+    try {
+      const response = await fetch('/api/payment/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'vip',
+          amount: MEMBERSHIP_CONFIG.VIP_YEARLY_PRICE,
+          userId: user.uid
+        })
+      });
+      
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error(data.error || "无法创建支付订单");
+      }
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e.message || "支付跳转失败，请检查配置");
+    } finally {
+      setLoading(null);
+    }
   };
 
-  const handlePaymentSuccess = async (order: PaymentOrder) => {
-    setActiveOrder(order);
-    const me = await fetchMe();
-    setProfile(me);
-    setUser(me);
-    toast.success('支付成功，权益已到账。');
-    window.setTimeout(() => {
-      setActiveOrder((current) => (current?.out_trade_no === order.out_trade_no ? null : current));
-    }, 1200);
+  const handleRecharge = async () => {
+    if (!user) return;
+    setLoading('recharge');
+    try {
+      const response = await fetch('/api/payment/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'points',
+          amount: 10, // ¥10.00
+          userId: user.uid
+        })
+      });
+      
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error(data.error || "无法创建支付订单");
+      }
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e.message || "支付跳转失败，请检查配置");
+    } finally {
+      setLoading(null);
+    }
   };
 
   useEffect(() => {

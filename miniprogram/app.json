@@ -26,5 +26,6 @@
       { "pagePath": "pages/me/me", "text": "我的" }
     ]
   },
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
 }

@@ -23,7 +23,7 @@
     --foreground: #1D1D1F;
     --card: rgba(255, 255, 255, 0.65);
     --card-foreground: #1D1D1F;
-    --primary: #D4AF37;
+    --primary: #A87400;
     --primary-foreground: #FFFFFF;
     --muted: rgba(0, 0, 0, 0.05);
     --muted-foreground: #86868B;
@@ -76,6 +76,48 @@
   }
   .prose li {
     @apply text-foreground/90;
+  }
+
+  .analysis-report-prose {
+    @apply font-sans text-[15px] leading-8 text-black dark:text-foreground/90;
+  }
+  .analysis-report-prose h1,
+  .analysis-report-prose h2,
+  .analysis-report-prose h3,
+  .analysis-report-prose h4 {
+    @apply text-black dark:text-foreground font-semibold tracking-tight;
+  }
+  .analysis-report-prose p,
+  .analysis-report-prose li {
+    @apply text-black dark:text-foreground/90;
+  }
+  .analysis-report-prose strong,
+  .analysis-report-prose b,
+  .analysis-report-prose mark {
+    @apply text-black dark:text-foreground font-semibold bg-amber-100/90 dark:bg-primary/20 px-1.5 py-0.5 rounded-sm;
+  }
+  html:not(.dark) .analysis-report-prose,
+  html:not(.dark) .analysis-report-prose * {
+    color: #000 !important;
+  }
+  .analysis-report-prose strong *,
+  .analysis-report-prose b *,
+  .analysis-report-prose mark *,
+  .analysis-report-prose h1 *,
+  .analysis-report-prose h2 *,
+  .analysis-report-prose h3 *,
+  .analysis-report-prose h4 * {
+    color: inherit;
+  }
+  .analysis-report-prose hr {
+    @apply my-6 border-0 border-t border-slate-200 dark:border-border;
+  }
+  .analysis-report-prose ol > li::marker,
+  .analysis-report-prose ul > li::marker {
+    @apply text-slate-500 dark:text-foreground font-semibold;
+  }
+  .analysis-report-prose blockquote {
+    @apply border-l-4 border-amber-300 dark:border-primary/50 bg-amber-50/70 dark:bg-muted/40 text-slate-700 dark:text-foreground/85 px-4 py-3 rounded-r-lg;
   }
 
   /* Custom Scrollbar */

@@ -1,24 +1,19 @@
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { GoogleGenAI } from "@google/genai";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Send, Bot, User as UserIcon, Mic } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
-import { getDoc, doc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { getEffectiveAIConfig } from "@/lib/ai";
+import { getPromptConfig } from "@/lib/ai";
 import { useSpeechRecognition } from "@/lib/useSpeech";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { saveChatSession, ChatSession } from "@/lib/history";
 import { KnowledgeItem, fetchKnowledgeBase, injectKnowledge } from "@/lib/knowledge";
 import { useUserStore } from "@/store/userStore";
 import { MEMBERSHIP_CONFIG } from "@/constants/membership";
-import { updateDoc, increment } from "firebase/firestore";
 import { toast } from "sonner";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+import { consumePoints, psychologyChat } from "@/lib/api";
 
 interface Message {
   role: "user" | "model" | "assistant" | "system";
@@ -26,7 +21,7 @@ interface Message {
 }
 
 export default function Psychology() {
-  const { user, profile } = useUserStore();
+  const { user, profile, setProfile, setUser } = useUserStore();
   const { t } = useTranslation();
   const tokenCost = profile?.tier === 'vip' ? MEMBERSHIP_CONFIG.CHAT_COST_VIP : MEMBERSHIP_CONFIG.CHAT_COST_REGULAR;
   const [messages, setMessages] = useState<Message[]>([
@@ -40,35 +35,17 @@ export default function Psychology() {
   const [knowledgeList, setKnowledgeList] = useState<KnowledgeItem[]>([]);
   
   const [systemInstruction, setSystemInstruction] = useState("您是一位极具同理心、专业的心理咨询教练，专注于帮助用户克服舞台恐惧（人群恐惧症）并建立公众演讲的自信。在对话中要运用如认知行为疗法（CBT）和积极强化等 NLP 心理学方法。保持回答简洁、实用且充满同理心。请始终使用纯中文与用户互动，对重点词可以 **加粗** 处理。");
-  const [chatRef, setChatRef] = useState<any>(null);
 
-  // Setup Prompt and Config
   useEffect(() => {
     async function initSettings() {
       try {
-        const config = await getEffectiveAIConfig();
-        const promptDoc = await getDoc(doc(db, 'settings', 'prompts'));
-        let currentSysInst = systemInstruction;
-        
-        if (promptDoc.exists() && promptDoc.data().psychology) {
-           currentSysInst = promptDoc.data().psychology;
-           setSystemInstruction(currentSysInst);
-        }
-
-        if (config.isNativeGemini) {
-          setChatRef(ai.chats.create({
-              model: config.model,
-              config: { systemInstruction: currentSysInst }
-          }));
-        } else {
-          // For non-native, we don't use chatRef for streaming (handled via fetch)
-          setChatRef("custom");
+        const promptConfig = await getPromptConfig();
+        const currentSysInst = promptConfig.psychology_prompt || systemInstruction;
+        if (promptConfig.psychology_prompt) {
+          setSystemInstruction(currentSysInst);
         }
       } catch (err) {
-        setChatRef(ai.chats.create({
-            model: "gemini-3.1-pro-preview",
-            config: { systemInstruction }
-        }));
+        console.error(err);
       }
     }
     initSettings();
@@ -81,129 +58,39 @@ export default function Psychology() {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || loading || !chatRef || !user || !profile) return;
-    
+    if (!input.trim() || loading || !user || !profile) return;
+
     if (profile.points < tokenCost) {
       toast.error(t('not_enough_points'));
       return;
     }
 
     const userMsg = input.trim();
-    setMessages(prev => [...prev, { role: 'user', text: userMsg }]);
-    setInput("");
+    const nextMessages = [...messages, { role: 'user' as const, text: userMsg }];
+    setMessages(nextMessages);
+    setInput('');
     setLoading(true);
 
     try {
-      // Deduct points
-      await updateDoc(doc(db, 'users', user.uid), {
-        points: profile.points - tokenCost,
-        credits: increment(tokenCost)
-      });
-
-      // Check if custom or paid API is configured
-      const config = await getEffectiveAIConfig();
-      let fullResponseString = "";
-      
+      const updatedProfile = await consumePoints(tokenCost, tokenCost);
+      setProfile(updatedProfile);
+      setUser(updatedProfile);
       const payloadMsg = injectKnowledge(userMsg, knowledgeList, 'psychology');
-
-      if (!config.isNativeGemini) {
-          // Add a temporary empty message for streaming
-          setMessages(prev => [...prev, { role: 'model', text: "" }]);
-          
-          // OpenAI Compatible Flow
-          const openAiMessages = [
-              { role: 'system', content: systemInstruction },
-              ...messages.map(m => ({
-                  role: m.role === 'model' ? 'assistant' : 'user',
-                  content: m.text
-              })),
-              { role: 'user', content: payloadMsg }
-          ];
-
-          const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-              method: 'POST',
-              headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': `Bearer ${config.apiKey}`
-              },
-              body: JSON.stringify({
-                  model: config.model,
-                  messages: openAiMessages,
-                  stream: true
-              })
-          });
-
-          if (!response.body) throw new Error("No stream content");
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder();
-          let done = false;
-          let buffer = "";
-
-          while (!done) {
-              const { value, done: doneReading } = await reader.read();
-              done = doneReading;
-              if (value) {
-                  buffer += decoder.decode(value, { stream: true });
-                  const lines = buffer.split('\n');
-                  buffer = lines.pop() || ""; // Keep the last partial line in the buffer
-                  for (const line of lines) {
-                      if (line.trim().startsWith('data: ') && line.trim() !== 'data: [DONE]') {
-                          try {
-                              const parsed = JSON.parse(line.trim().substring(6));
-                              const content = parsed.choices?.[0]?.delta?.content || "";
-                              if (content) {
-                                  fullResponseString += content;
-                                  setMessages(prev => {
-                                      const newMsgs = [...prev];
-                                      newMsgs[newMsgs.length - 1].text = fullResponseString;
-                                      return newMsgs;
-                                  });
-                              }
-                          } catch (e) {
-                              // Ignore parse errors on partial stream lines
-                          }
-                      }
-                  }
-              }
-          }
-      } else {
-          // Native Gemini Stream Flow
-          setMessages(prev => [...prev, { role: 'model', text: "" }]);
-          const stream = await chatRef.sendMessageStream({ message: payloadMsg });
-          
-          for await (const chunk of stream) {
-              if (chunk.text) {
-                  fullResponseString += chunk.text;
-                  setMessages(prev => {
-                      const newMsgs = [...prev];
-                      newMsgs[newMsgs.length - 1].text = fullResponseString;
-                      return newMsgs;
-                  });
-              }
-          }
-      }
+      const response = await psychologyChat(
+        systemInstruction,
+        messages.map((m) => ({ role: m.role === 'model' ? 'assistant' : m.role, content: m.text })),
+        payloadMsg,
+      );
+      const finalMessages = [...nextMessages, { role: 'model' as const, text: response.text }];
+      setMessages(finalMessages);
+      const title = finalMessages.length > 2 ? finalMessages[1].text.substring(0, 20) : userMsg.substring(0, 20);
+      const id = await saveChatSession(user.uid, 'psychology', sessionId, title || '心理疏导', finalMessages);
+      if (id && id !== sessionId) setSessionId(id);
     } catch (err) {
       console.error(err);
-      setMessages(prev => {
-         const newMsgs = [...prev];
-         if (newMsgs[newMsgs.length - 1].text === "") {
-             newMsgs[newMsgs.length - 1].text = "连接发生了一点小问题，请检查您的网络或 API 配置后稍后再试。";
-         } else {
-             newMsgs.push({ role: 'model', text: "连接发生了一点小问题，请检查您的网络或 API 配置后稍后再试。" });
-         }
-         return newMsgs;
-      });
+      setMessages(prev => [...prev, { role: 'model', text: '连接发生了一点小问题，请检查您的网络或 API 配置后稍后再试。' }]);
     } finally {
       setLoading(false);
-      if (user) {
-        setMessages(prev => {
-            const title = prev.length > 2 ? prev[1].text.substring(0, 20) : userMsg.substring(0, 20);
-            saveChatSession(user.uid, 'psychology', sessionId, title || "心理疏导", prev).then(id => {
-               if (id && id !== sessionId) setSessionId(id);
-            });
-            return prev;
-        });
-      }
     }
   };
 
@@ -282,7 +169,7 @@ export default function Psychology() {
                 value={input}
                 onChange={e => setInput(e.target.value)}
                 placeholder={isRecording ? "正在聆听..." : "输入您的情绪或困惑，或点击麦克风..."}
-                disabled={loading || !chatRef}
+                disabled={loading}
                 className="w-full text-base pr-12 h-12"
               />
               <Button
@@ -295,7 +182,7 @@ export default function Psychology() {
                 <Mic className={`w-4 h-4 ${isRecording ? 'animate-pulse' : ''}`} />
               </Button>
             </div>
-            <Button type="submit" disabled={loading || !input.trim() || !chatRef} className="w-12 h-12 flex items-center justify-center p-0 text-primary-foreground">
+            <Button type="submit" disabled={loading || !input.trim()} className="w-12 h-12 flex items-center justify-center p-0 text-primary-foreground">
               <Send className="w-4 h-4 ml-1" />
             </Button>
           </form>

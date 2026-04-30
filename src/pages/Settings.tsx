@@ -1,49 +1,56 @@
-import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
-import { useUserStore } from "@/store/userStore";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { auth, db } from "@/lib/firebase";
-import { doc, updateDoc } from "firebase/firestore";
-import { updatePassword, updateProfile } from "firebase/auth";
-import i18n from "@/lib/i18n";
-import { Moon, Sun, Globe, CreditCard, User, Key, Save, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { useState, useEffect } from 'react';
+import { useUserStore } from '@/store/userStore';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Moon, Sun, User, Key, Save, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { updateMyPassword, updateMyProfile } from '@/lib/api';
+import { applyTheme } from '@/lib/theme';
 
 export default function Settings() {
-  const { user, profile } = useUserStore();
-  const [displayName, setDisplayName] = useState("");
-  const [password, setPassword] = useState("");
+  const { profile, setProfile, setUser } = useUserStore();
+  const [displayName, setDisplayName] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [password, setPassword] = useState('');
   const [updatingProfile, setUpdatingProfile] = useState(false);
   const [updatingPassword, setUpdatingPassword] = useState(false);
 
   useEffect(() => {
-    if (profile?.displayName) {
-      setDisplayName(profile.displayName);
-    } else if (user?.displayName) {
-      setDisplayName(user.displayName);
-    }
-  }, [profile, user]);
+    setDisplayName(profile?.displayName || '');
+  }, [profile]);
 
   const handleThemeChange = async (theme: 'light' | 'dark') => {
-    if (user) {
-      await updateDoc(doc(db, 'users', user.uid), { theme });
+    const previousTheme = profile?.theme;
+    applyTheme(theme);
+    if (profile) {
+      const optimistic = { ...profile, theme };
+      setProfile(optimistic);
+      setUser(optimistic);
+    }
+    try {
+      const updated = await updateMyProfile({ theme });
+      setProfile(updated);
+      setUser(updated);
+      applyTheme(updated.theme);
+      toast.success(theme === 'dark' ? '已切换为深色模式' : '已切换为浅色模式');
+    } catch (error: any) {
+      applyTheme(previousTheme || 'system');
+      toast.error(error.message || '主题更新失败');
     }
   };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !displayName.trim()) return;
-    
+    if (!displayName.trim()) return;
     setUpdatingProfile(true);
     try {
-      await updateProfile(user, { displayName: displayName.trim() });
-      await updateDoc(doc(db, 'users', user.uid), { displayName: displayName.trim() });
-      toast.success("称呼已更新");
+      const updated = await updateMyProfile({ displayName: displayName.trim() });
+      setProfile(updated);
+      setUser(updated);
+      toast.success('称呼已更新');
     } catch (error: any) {
-      console.error(error);
-      toast.error("更新失败: " + error.message);
+      toast.error('更新失败: ' + (error.message || '未知错误'));
     } finally {
       setUpdatingProfile(false);
     }
@@ -51,51 +58,26 @@ export default function Settings() {
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !password) return;
-
-    // Check if the user is signed in with password
-    const hasPasswordProvider = user.providerData.some(
-      (provider) => provider.providerId === 'password'
-    );
-    
-    if (!hasPasswordProvider) {
-      toast.error("您使用的是第三方登录（如 Google），无法在此修改密码。");
+    if (!currentPassword || password.length < 8) {
+      toast.error('请输入当前密码，并确保新密码至少 8 位');
       return;
     }
-
-    if (password.length < 6) {
-      toast.error("密码长度至少为 6 个字符");
-      return;
-    }
-
     setUpdatingPassword(true);
     try {
-      await updatePassword(user, password);
-      toast.success("密码已成功更新，建议重新登录");
-      setPassword(""); // Clear input
+      await updateMyPassword(currentPassword, password);
+      toast.success('密码已成功更新');
+      setCurrentPassword('');
+      setPassword('');
     } catch (error: any) {
-      console.error(error);
-      if (error.code === 'auth/requires-recent-login') {
-        toast.error("为了安全起见，请退出并重新登录后再修改密码");
-      } else {
-        toast.error("修改密码失败: " + error.message);
-      }
+      toast.error('修改密码失败: ' + (error.message || '未知错误'));
     } finally {
       setUpdatingPassword(false);
     }
   };
 
-  const buyPoints = () => {
-    toast.info("支付网关集成（例如 Stripe）将在此处启动。");
-  };
-
   return (
     <div className="space-y-12 pb-20">
-      <div>
-        <span className="text-xs uppercase tracking-[2px] text-primary mb-6 block">账户管理</span>
-        <h2 className="text-[32px] font-sans font-light mb-4">系统设置</h2>
-      </div>
-
+      <div><span className="text-xs uppercase tracking-[2px] text-primary mb-6 block">账户管理</span><h2 className="text-[32px] font-sans font-light mb-4">系统设置</h2></div>
       <div className="grid gap-6 md:grid-cols-2">
         {/* Profile Settings */}
         <Card className="border border-border">
@@ -180,5 +162,5 @@ export default function Settings() {
         </Card>
       </div>
     </div>
-  )
+  );
 }

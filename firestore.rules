@@ -52,11 +52,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Global bypass for the designated admin
-    match /{allPaths=**} {
-      allow read, write: if request.auth != null && request.auth.token.email == "deff.chai@gmail.com";
-    }
-
     // ===============================================================
     // Helper Functions
     // ===============================================================
@@ -82,13 +77,10 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
     
-    // Admin check - User Email from runtime: deff.chai@gmail.com
     function isAdmin() {
-      return isAuthenticated() && (
-        request.auth.token.email == "deff.chai@gmail.com" ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
-      );
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // ===============================================================

@@ -1,47 +1,40 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserStore } from '@/store/userStore';
-import { db, handleFirestoreError, OperationType } from '@/lib/firebase';
-import { doc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
 import { toast } from 'sonner';
-import { isToday } from 'date-fns';
+import { isToday, parseISO } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Coins, CalendarCheck, Trophy } from 'lucide-react';
+import { checkIn } from '@/lib/api';
 
 export default function Dashboard() {
   const { t } = useTranslation();
-  const { user, profile } = useUserStore();
+  const { profile, setProfile, setUser } = useUserStore();
   const [loading, setLoading] = useState(false);
 
-  const canCheckIn = profile?.lastCheckInAt 
-    ? !isToday(profile.lastCheckInAt.toDate()) 
-    : true;
+  const canCheckIn = profile?.lastCheckInAt ? !isToday(parseISO(profile.lastCheckInAt)) : true;
 
   const handleCheckIn = async () => {
-    if (!user || !canCheckIn || loading) return;
+    if (!profile || !canCheckIn || loading) return;
     setLoading(true);
-    
     try {
-      await updateDoc(doc(db, 'users', user.uid), {
-        points: increment(10),
-        lastCheckInAt: serverTimestamp(),
-        checkInCount: increment(1)
-      });
+      const updatedProfile = await checkIn();
+      setProfile(updatedProfile);
+      setUser(updatedProfile);
       toast.success(t('check_in_success'));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
-      toast.error('Check-in failed');
+    } catch (error: any) {
+      toast.error(error.message || 'Check-in failed');
     } finally {
       setLoading(false);
     }
   };
 
   const getRankInfo = (credits: number = 0) => {
-    if (credits < 50) return { title: "初级演说者", percentage: "前 100%" };
-    if (credits < 200) return { title: "中级演说者", percentage: "前 30%" };
-    if (credits < 1000) return { title: "高级演说者", percentage: "前 5%" };
-    return { title: "演说大师", percentage: "前 1%" };
+    if (credits < 50) return { title: '初级演说者', percentage: '前 100%' };
+    if (credits < 200) return { title: '中级演说者', percentage: '前 30%' };
+    if (credits < 1000) return { title: '高级演说者', percentage: '前 5%' };
+    return { title: '演说大师', percentage: '前 1%' };
   };
 
   const rankInfo = getRankInfo(profile?.credits);
@@ -54,13 +47,13 @@ export default function Dashboard() {
           <p className="text-foreground/80 font-sans">欢迎回来，{profile?.displayName || '演讲者'}。准备好提升自己了吗？</p>
         </div>
         <div>
-           <div className={`px-4 py-2 rounded-xl border flex items-center gap-2 ${profile?.tier === 'vip' ? 'bg-primary/5 border-primary/30' : 'bg-muted/30 border-border'}`}>
-              <Trophy className={`w-4 h-4 ${profile?.tier === 'vip' ? 'text-primary' : 'text-muted-foreground'}`} />
-              <div>
-                <div className="text-[10px] uppercase tracking-widest font-bold opacity-60 leading-none mb-1">当前身份</div>
-                <div className="font-sans font-medium text-sm">{profile?.tier === 'vip' ? 'VIP 会员' : '普通用户'}</div>
-              </div>
-           </div>
+          <div className={`px-4 py-2 rounded-xl border flex items-center gap-2 ${profile?.tier === 'vip' ? 'bg-primary/5 border-primary/30' : 'bg-muted/30 border-border'}`}>
+            <Trophy className={`w-4 h-4 ${profile?.tier === 'vip' ? 'text-primary' : 'text-muted-foreground'}`} />
+            <div>
+              <div className="text-[10px] uppercase tracking-widest font-bold opacity-60 leading-none mb-1">当前身份</div>
+              <div className="font-sans font-medium text-sm">{profile?.tier === 'vip' ? 'VIP 会员' : '普通用户'}</div>
+            </div>
+          </div>
         </div>
       </div>
 

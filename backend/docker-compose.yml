@@ -1,0 +1,19 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: speechpro-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: speechpro
+      POSTGRES_USER: speechpro
+      POSTGRES_PASSWORD: bf4e3a87bff52f5373416a7bdacdcbad9d3eae5e1a186877
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+volumes:
+  postgres_data:

@@ -1,71 +1,58 @@
-import { db } from "./firebase";
-import { collection, addDoc, query, where, orderBy, getDocs, updateDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { apiGet, apiPost, apiPatch } from './api';
+
+export interface ChatMessage {
+  role: 'user' | 'model' | 'assistant' | 'system';
+  text: string;
+}
 
 export interface ChatSession {
   id: string;
   userId: string;
   type: string;
   title: string;
-  messages: any[];
-  extraData?: any; // For example: generatedScript in speech module
-  createdAt: any;
-  updatedAt: any;
+  messages: ChatMessage[];
+  extraData?: any;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export const saveChatSession = async (
-  userId: string,
-  type: string,
-  sessionId: string | null,
-  title: string,
-  messages: any[],
-  extraData: any = {}
-): Promise<string> => {
-  try {
-    if (sessionId) {
-      // Update existing session
-      const docRef = doc(db, "chat_history", sessionId);
-      await updateDoc(docRef, {
-        title,
-        messages,
-        extraData,
-        updatedAt: serverTimestamp(),
-      });
-      return sessionId;
-    } else {
-      // Create new session
-      const newDocRef = doc(collection(db, "chat_history"));
-      await setDoc(newDocRef, {
-        userId,
-        type,
-        title,
-        messages,
-        extraData,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      return newDocRef.id;
-    }
-  } catch (error) {
-    console.error("Error saving chat session:", error);
-    throw error;
-  }
+interface RawChatSession {
+  id: string;
+  user_id: string;
+  type: string;
+  title: string;
+  extra_data?: any;
+  created_at: string;
+  updated_at: string;
+  messages: { role: ChatMessage['role']; content: string; sort_order: number }[];
+}
+
+function mapSession(session: RawChatSession): ChatSession {
+  return {
+    id: session.id,
+    userId: session.user_id,
+    type: session.type,
+    title: session.title,
+    extraData: session.extra_data,
+    createdAt: session.created_at,
+    updatedAt: session.updated_at,
+    messages: [...session.messages].sort((a,b) => a.sort_order - b.sort_order).map(m => ({ role: m.role, text: m.content })),
+  };
+}
+
+export const saveChatSession = async (_userId: string, type: string, sessionId: string | null, title: string, messages: any[], extraData: any = {}): Promise<string> => {
+  const payload = {
+    title,
+    extra_data: extraData,
+    messages: messages.map((message: any) => ({ role: message.role, content: message.text ?? message.content ?? '' })),
+  };
+  const response = sessionId
+    ? await apiPatch<RawChatSession>(`/api/history/${type}/${sessionId}`, payload)
+    : await apiPost<RawChatSession>(`/api/history/${type}`, payload);
+  return response.id;
 };
 
-export const getChatHistory = async (userId: string, type: string): Promise<ChatSession[]> => {
-  try {
-    const q = query(
-      collection(db, "chat_history"),
-      where("userId", "==", userId),
-      where("type", "==", type),
-      orderBy("updatedAt", "desc")
-    );
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    })) as ChatSession[];
-  } catch (error) {
-    console.error("Error fetching chat history:", error);
-    return [];
-  }
+export const getChatHistory = async (_userId: string, type: string): Promise<ChatSession[]> => {
+  const sessions = await apiGet<RawChatSession[]>(`/api/history/${type}`);
+  return sessions.map(mapSession);
 };

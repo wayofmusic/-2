@@ -33,7 +33,26 @@
       <button class="mini-btn" bindtap="copyReport">复制</button>
     </view>
     <view class="report-body">
-      <rich-text nodes="{{reportHtml}}"></rich-text>
+      <block wx:for="{{reportBlocks}}" wx:key="index" wx:for-item="block">
+        <view wx:if="{{block.type === 'divider'}}" class="{{block.className}}"></view>
+
+        <view wx:elif="{{block.type === 'list'}}" class="{{block.className}}">
+          <view wx:for="{{block.items}}" wx:key="index" wx:for-item="listItem" class="md-list-item">
+            <text class="md-list-marker">{{listItem.marker}}</text>
+            <view class="md-list-content">
+              <text wx:for="{{listItem.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view wx:elif="{{block.type === 'quote'}}" class="{{block.className}}">
+          <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+        </view>
+
+        <view wx:else class="{{block.className}}">
+          <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+        </view>
+      </block>
     </view>
   </view>
 </view>

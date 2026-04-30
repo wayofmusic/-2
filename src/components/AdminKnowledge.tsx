@@ -25,7 +25,7 @@ export function AdminKnowledge() {
 
     const handleCreateNew = () => {
         setEditingItem({
-            id: 'kb_' + Date.now().toString(),
+            id: '',
             title: '',
             module: 'both',
             keywords: '',

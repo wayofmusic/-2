@@ -1,92 +1,181 @@
-import { useUserStore } from "@/store/userStore";
-import { MEMBERSHIP_CONFIG } from "@/constants/membership";
-import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
-import { Check, Zap, Crown, CreditCard, Loader2 } from "lucide-react";
-import { useState } from "react";
-import { doc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { toast } from "sonner";
-import { addYears } from "date-fns";
+import { useEffect, useMemo, useState } from 'react';
+import { Check, CreditCard, Loader2, RefreshCcw, ShieldCheck, X, Zap } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { Button } from '@/components/ui/Button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
+import { MEMBERSHIP_CONFIG } from '@/constants/membership';
+import { createPaymentOrder, fetchMe, fetchPaymentOrder, PaymentOrder } from '@/lib/api';
+import { useUserStore } from '@/store/userStore';
+
+type CheckoutTarget = 'vip_yearly' | 'points_100' | 'points_300' | 'points_1200' | null;
 
 export default function Pricing() {
-  const { user, profile } = useUserStore();
-  const [loading, setLoading] = useState<string | null>(null);
+  const { profile, setProfile, setUser } = useUserStore();
+  const [loading, setLoading] = useState<CheckoutTarget>(null);
+  const [activeOrder, setActiveOrder] = useState<PaymentOrder | null>(null);
 
-  const handleBuyVip = async () => {
-    if (!user) return;
-    setLoading('vip');
-    try {
-      const expiresAt = addYears(new Date(), 1);
-      await updateDoc(doc(db, 'users', user.uid), {
-        tier: 'vip',
-        vipExpiresAt: expiresAt,
-        points: increment(MEMBERSHIP_CONFIG.VIP_POINTS_BONUS)
-      });
-      toast.success("恭喜！您已成功升级为 VIP 会员，3000 积分已向您的账户发放。");
-    } catch (e) {
-      toast.error("购买失败，请稍后重试");
-    } finally {
-      setLoading(null);
-    }
+  const getOrderDisplaySubject = (order: PaymentOrder) => {
+    if (order.product_code === 'points_100') return '充值点数（100点）';
+    if (order.product_code === 'points_300') return '充值点数（300点）';
+    if (order.product_code === 'points_1200') return '充值点数（1200点）';
+    if (order.product_code === 'vip_yearly') return '充值一年会员（赠送3000点）';
+    return order.subject;
   };
 
-  const handleRecharge = async () => {
-    if (!user) return;
-    setLoading('recharge');
-    try {
-      await updateDoc(doc(db, 'users', user.uid), {
-        points: increment(MEMBERSHIP_CONFIG.RECHARGE_POINTS)
-      });
-      toast.success("充值成功！100 积分已存入您的账户。");
-    } catch (e) {
-      toast.error("充值失败，请稍后重试");
-    } finally {
-      setLoading(null);
-    }
+  const handlePaymentSuccess = async (order: PaymentOrder) => {
+    setActiveOrder(order);
+    const me = await fetchMe();
+    setProfile(me);
+    setUser(me);
+    toast.success('支付成功，权益已到账。');
+    window.setTimeout(() => {
+      setActiveOrder((current) => (current?.out_trade_no === order.out_trade_no ? null : current));
+    }, 1200);
   };
+
+  useEffect(() => {
+    if (!activeOrder || activeOrder.status === 'paid') return;
+    const timer = window.setInterval(async () => {
+      try {
+        const order = await fetchPaymentOrder(activeOrder.out_trade_no, true);
+        if (order.status === 'paid') {
+          await handlePaymentSuccess(order);
+        } else {
+          setActiveOrder(order);
+        }
+      } catch {
+        // keep polling silently
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [activeOrder?.out_trade_no, activeOrder?.status, setProfile, setUser]);
 
   const tiers = [
     {
-      name: "普通会员",
-      price: "免费",
-      description: "适合偶尔有演讲需求的用户",
+      name: '普通会员',
+      price: '免费',
+      description: '适合偶尔有演讲需求的用户',
       features: [
         `讲稿对话: ${MEMBERSHIP_CONFIG.CHAT_COST_REGULAR} 积分/次`,
         `视频测评: ${MEMBERSHIP_CONFIG.ANALYSIS_COST_REGULAR} 积分/次`,
-        "心理疏导对话",
-        "基础历史记录管理"
+        `心理疏导对话: ${MEMBERSHIP_CONFIG.CHAT_COST_REGULAR} 积分/次`,
+        '基础历史记录管理',
       ],
-      button: "当前层级",
+      button: '当前层级',
       disabled: true,
-      current: profile?.tier !== 'vip'
+      current: profile?.tier !== 'vip',
     },
     {
-      name: "VIP 年费会员",
+      name: 'VIP 年费会员',
       price: `¥${MEMBERSHIP_CONFIG.VIP_YEARLY_PRICE}`,
-      description: "专为演讲频率高、有专业深造需求的人群设计",
+      description: '专为演讲频率高、有专业深造需求的人群设计',
       features: [
         `立刻赠送 ${MEMBERSHIP_CONFIG.VIP_POINTS_BONUS} 积分`,
         `讲稿对话: ${MEMBERSHIP_CONFIG.CHAT_COST_VIP} 积分/次 (极简消耗)`,
         `视频测评: ${MEMBERSHIP_CONFIG.ANALYSIS_COST_VIP} 积分/次 (半价)`,
-        "全模块优先访问权",
-        "专享专家级提示词库"
+        `心理疏导对话: ${MEMBERSHIP_CONFIG.CHAT_COST_VIP} 积分/次`,
+        'VIP 到期前续费将自动顺延 1 年',
       ],
-      button: profile?.tier === 'vip' ? "已是 VIP" : "立即升级 VIP",
-      disabled: profile?.tier === 'vip',
-      variant: 'default' as const,
-      current: profile?.tier === 'vip'
-    }
+      button: profile?.tier === 'vip' ? '充值一年会员（赠送3000点）' : '充值一年会员（赠送3000点）',
+      disabled: false,
+      current: profile?.tier === 'vip',
+      productCode: 'vip_yearly' as const,
+    },
   ];
+
+  const rechargeOptions = useMemo(() => MEMBERSHIP_CONFIG.RECHARGE_OPTIONS, []);
+
+  const startCheckout = async (productCode: Exclude<CheckoutTarget, null>) => {
+    setLoading(productCode);
+    try {
+      const order = await createPaymentOrder(productCode);
+      setActiveOrder(order);
+      toast.success('二维码已生成，请使用支付宝扫码支付。');
+    } catch (error: any) {
+      toast.error(error.message || '创建订单失败，请稍后重试');
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  const refreshOrder = async () => {
+    if (!activeOrder) return;
+    try {
+      const order = await fetchPaymentOrder(activeOrder.out_trade_no, true);
+      setActiveOrder(order);
+      if (order.status === 'paid') {
+        await handlePaymentSuccess(order);
+      } else {
+        setActiveOrder(order);
+        toast.info('订单尚未支付，请完成扫码后再刷新。');
+      }
+    } catch (error: any) {
+      toast.error(error.message || '刷新订单状态失败');
+    }
+  };
 
   return (
     <div className="space-y-12 pb-20">
       <div className="text-center max-w-2xl mx-auto">
         <h2 className="text-[40px] font-sans font-medium tracking-tight mb-4">会员计划与积分充值</h2>
-        <p className="text-foreground/70 text-lg leading-relaxed">
-          选择最适合您的提升方案，解锁更高效、更具深度的演说进阶之旅。
-        </p>
+        <p className="text-foreground/70 text-lg leading-relaxed">选择最适合您的提升方案，解锁更高效、更具深度的演说进阶之旅。</p>
       </div>
+
+      {activeOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 py-6" onClick={() => setActiveOrder(null)}>
+          <Card className="relative w-full max-w-3xl border-2 border-primary/30 bg-background shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setActiveOrder(null)}
+              className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition hover:text-foreground"
+              aria-label="关闭支付弹窗"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-3 text-xl">
+                <ShieldCheck className="w-5 h-5 text-primary" /> 支付宝扫码支付
+              </CardTitle>
+              <CardDescription>
+                订单号：{activeOrder.out_trade_no} · 金额 ¥{activeOrder.amount_yuan}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-6 md:grid-cols-[280px,1fr] items-center">
+              <div className="bg-white rounded-2xl p-4 border border-border mx-auto">
+                {activeOrder.qr_code_image_url ? (
+                  <img src={activeOrder.qr_code_image_url} alt="支付宝支付二维码" className="w-[240px] h-[240px] object-contain" />
+                ) : (
+                  <div className="w-[240px] h-[240px] grid place-items-center text-sm text-muted-foreground">二维码生成中...</div>
+                )}
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <div className="text-sm text-muted-foreground mb-1">购买内容</div>
+                  <div className="text-lg font-medium">{getOrderDisplaySubject(activeOrder)}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-muted-foreground mb-1">支付状态</div>
+                  <div className="text-lg font-medium text-primary">
+                    {activeOrder.status === 'paid' ? '已支付' : '待支付'}
+                  </div>
+                </div>
+                <div className="text-sm text-foreground/70 leading-relaxed">
+                  请使用支付宝扫码完成付款。支付成功后，页面会自动更新；如果没有自动更新，可手动刷新订单状态。
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <Button onClick={refreshOrder} variant="outline">
+                    <RefreshCcw className="w-4 h-4 mr-2" /> 刷新支付状态
+                  </Button>
+                  <Button variant="ghost" onClick={() => setActiveOrder(null)}>
+                    关闭弹窗
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <div className="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto">
         {tiers.map((tier) => (
@@ -100,7 +189,7 @@ export default function Pricing() {
               <CardTitle className="text-2xl font-sans mb-2">{tier.name}</CardTitle>
               <div className="flex items-baseline justify-center gap-1 mt-4">
                 <span className="text-5xl font-sans font-bold tracking-tighter">{tier.price}</span>
-                {tier.price !== "免费" && <span className="text-muted-foreground">/年</span>}
+                {tier.price !== '免费' && <span className="text-muted-foreground">/年</span>}
               </div>
               <CardDescription className="pt-4">{tier.description}</CardDescription>
             </CardHeader>
@@ -113,13 +202,13 @@ export default function Pricing() {
                   </li>
                 ))}
               </ul>
-              <Button 
-                onClick={tier.name === "VIP 年费会员" ? handleBuyVip : undefined}
-                disabled={tier.disabled || loading !== null} 
+              <Button
+                onClick={tier.productCode ? () => startCheckout(tier.productCode) : undefined}
+                disabled={tier.disabled || loading !== null}
                 className="w-full h-12 text-base rounded-xl font-medium"
-                variant={tier.name === "VIP 年费会员" ? "default" : "outline"}
+                variant={tier.productCode ? 'default' : 'outline'}
               >
-                {loading === 'vip' && tier.name === "VIP 年费会员" ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                {loading === tier.productCode ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 {tier.button}
               </Button>
             </CardContent>
@@ -128,36 +217,36 @@ export default function Pricing() {
       </div>
 
       <div className="max-w-5xl mx-auto pt-12 border-t border-border">
-        <div className="grid md:grid-cols-12 gap-12 items-center">
+        <div className="grid md:grid-cols-12 gap-12 items-start">
           <div className="md:col-span-7">
             <h3 className="text-2xl font-sans font-medium mb-4 flex items-center gap-2">
               <Zap className="w-6 h-6 text-primary" /> 积分加油站
             </h3>
             <p className="text-foreground/70 mb-6 leading-relaxed">
-              积分余额不足？您可以快速通过充值获取更多积分。每一颗积分都代表着您迈向演说巅峰的一小步。
+              积分余额不足？您可以通过支付宝扫码快速充值获取更多积分。
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-6 border border-border bg-card rounded-2xl">
-                <div className="text-sm text-muted-foreground mb-1 uppercase tracking-widest font-bold">标准套餐</div>
-                <div className="text-3xl font-sans font-bold my-2">100 积分</div>
-                <div className="text-primary font-medium mb-4">¥10.00</div>
-                <Button 
-                  onClick={handleRecharge} 
-                  disabled={loading !== null} 
-                  variant="outline" 
-                  className="w-full rounded-xl"
-                >
-                  {loading === 'recharge' ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CreditCard className="w-4 h-4 mr-2" />}
-                  立即充值
-                </Button>
-              </div>
-              <div className="p-6 border-2 border-primary/20 bg-primary/5 rounded-2xl flex flex-col items-center justify-center text-center">
-                <Crown className="w-10 h-10 text-primary mb-3" />
-                <p className="text-sm font-medium">VIP 会员更划算</p>
-                <p className="text-xs text-muted-foreground mt-2">购买 VIP 直接到账 3000 点<br/>相当于充值 30 次！</p>
-              </div>
+              {rechargeOptions.map((option) => (
+                <div key={option.productCode} className={`p-6 rounded-2xl border ${option.price === 99 ? 'border-primary/30 bg-primary/5' : 'border-border bg-card'}`}>
+                  <div className="text-sm text-muted-foreground mb-1 uppercase tracking-widest font-bold">
+                    {option.price === 99 ? '进阶套餐' : option.price === 29 ? '热门套餐' : '入门套餐'}
+                  </div>
+                  <div className="text-3xl font-sans font-bold my-2">{option.points} 积分</div>
+                  <div className="text-primary font-medium mb-4">¥{option.price.toFixed(2)}</div>
+                  <Button
+                    onClick={() => startCheckout(option.productCode)}
+                    disabled={loading !== null}
+                    variant={option.price === 99 ? 'default' : 'outline'}
+                    className="w-full rounded-xl"
+                  >
+                    {loading === option.productCode ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CreditCard className="w-4 h-4 mr-2" />}
+                    充值点数
+                  </Button>
+                </div>
+              ))}
             </div>
           </div>
+
           <div className="md:col-span-5 bg-muted/20 p-8 rounded-3xl border border-border">
             <h4 className="font-bold mb-4">账户余额</h4>
             <div className="space-y-4">
@@ -172,9 +261,19 @@ export default function Pricing() {
               {profile?.vipExpiresAt && (
                 <div className="flex justify-between items-center bg-background p-4 rounded-xl border border-border">
                   <span className="text-sm text-muted-foreground">VIP 到期时间</span>
-                  <span className="text-xs font-mono">{new Date(profile.vipExpiresAt.seconds * 1000).toLocaleDateString()}</span>
+                  <span className="font-medium">{new Date(profile.vipExpiresAt).toLocaleDateString('zh-CN')}</span>
                 </div>
               )}
+              {activeOrder && (
+                <div className="bg-background p-4 rounded-xl border border-dashed border-primary/30">
+                  <div className="text-xs uppercase tracking-[2px] text-muted-foreground mb-2">最近订单</div>
+                  <div className="text-sm font-medium">{getOrderDisplaySubject(activeOrder)}</div>
+                  <div className="text-sm text-muted-foreground mt-1">状态：{activeOrder.status === 'paid' ? '已支付' : '待支付'}</div>
+                </div>
+              )}
+              <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-sm text-foreground/75 leading-relaxed">
+                支付完成后，VIP 与积分会自动到账。若您已经是 VIP，续费将从当前到期时间顺延 1 年。
+              </div>
             </div>
           </div>
         </div>

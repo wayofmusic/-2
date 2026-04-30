@@ -1,28 +1,73 @@
-import { useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUserStore } from "@/store/userStore";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
-import { auth, db, handleFirestoreError, OperationType } from "@/lib/firebase";
-import { doc, updateDoc, getDoc, increment } from "firebase/firestore";
+import { getGlobalAIConfig, getPromptConfig } from "@/lib/ai";
+import { analyzeUploadedMedia, completeMediaUpload, fetchMe, initMediaUpload, videoAnalysis } from "@/lib/api";
 import { toast } from "sonner";
 import { Upload, Mic, Loader2, FileVideo, X } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
-import { GoogleGenAI } from "@google/genai";
 import { MEMBERSHIP_CONFIG } from "@/constants/membership";
+import { HistoryPanel } from "@/components/HistoryPanel";
+import { saveChatSession, ChatSession } from "@/lib/history";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+async function uploadFileToSignedUrl(
+  uploadUrl: string,
+  file: File,
+  requiredHeaders: Record<string, string>,
+  onProgress: (progress: number) => void,
+) {
+  return new Promise<string | undefined>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    Object.entries(requiredHeaders).forEach(([key, value]) => xhr.setRequestHeader(key, value));
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable) return;
+      onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(xhr.getResponseHeader('ETag') || undefined);
+        return;
+      }
+      reject(new Error('上传到云存储失败，请稍后重试'));
+    };
+    xhr.onerror = () => reject(new Error('上传到云存储失败，请检查网络连接'));
+    xhr.send(file);
+  });
+}
 
 export default function VideoAnalysis() {
   const { t } = useTranslation();
-  const { user, profile } = useUserStore();
+  const { user, profile, setProfile, setUser } = useUserStore();
   const tokenCost = profile?.tier === 'vip' ? MEMBERSHIP_CONFIG.ANALYSIS_COST_VIP : MEMBERSHIP_CONFIG.ANALYSIS_COST_REGULAR;
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<string | null>(null);
-  
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [directUploadEnabled, setDirectUploadEnabled] = useState(false);
+  const [flowStatus, setFlowStatus] = useState<string>('');
+  const [uploadProgress, setUploadProgress] = useState(0);
+
   const [file, setFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    getGlobalAIConfig()
+      .then((config) => {
+        if (!mounted) return;
+        setDirectUploadEnabled(Boolean(config.video_direct_upload_enabled));
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setDirectUploadEnabled(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleDrag = function(e: React.DragEvent) {
     e.preventDefault();
@@ -53,21 +98,48 @@ export default function VideoAnalysis() {
   const clearFile = (e: React.MouseEvent) => {
     e.stopPropagation();
     setFile(null);
+    setFlowStatus('');
+    setUploadProgress(0);
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
+  const getButtonLabel = () => {
+    if (!loading) return `开始进行深度分析 (-${tokenCost} 积分)`;
+    if (flowStatus === 'uploading') return `上传中 ${uploadProgress}%`;
+    if (flowStatus) return flowStatus;
+    return '深度分析中...';
+  };
+
+  const handleSelectSession = (session: ChatSession) => {
+    setSessionId(session.id);
+    const modelMessage = [...(session.messages || [])].reverse().find((message) => message.role === 'model' || message.role === 'assistant');
+    setReport(modelMessage?.text || null);
+    setFlowStatus('');
+    setUploadProgress(0);
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    const main = document.querySelector('main');
+    if (main) main.scrollTop = 0;
+  };
+
+  const handleNewSession = () => {
+    setSessionId(null);
+    setReport(null);
+    setFlowStatus('');
+    setUploadProgress(0);
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleUploadAndAnalyze = async () => {
     if (!file) {
-      toast.error("请先选择或上传需要分析的视频/音频文件。");
+      toast.error('请先选择或上传需要分析的视频/音频文件。');
       return;
     }
-    
-    // Limit file size to roughly 200MB (For beta preview limit)
     if (file.size > 200 * 1024 * 1024) {
-      toast.error("抱歉，当前云端解析配额限制单次文件最大 200MB。");
+      toast.error('抱歉，当前云端解析配额限制单次文件最大 200MB。');
       return;
     }
-
     if (!user || !profile) return;
     if (profile.points < tokenCost) {
       toast.error(t('not_enough_points'));
@@ -76,66 +148,62 @@ export default function VideoAnalysis() {
 
     setLoading(true);
     setReport(null);
-
-    const toastId = toast.loading("正在将您的媒体文件传输至云端处理器，请勿刷新页面...");
+    setUploadProgress(0);
+    setFlowStatus(directUploadEnabled ? '准备上传中...' : '正在上传并分析...');
+    const toastId = toast.loading(directUploadEnabled ? '正在准备直传加速链路，请勿刷新页面...' : '正在将您的媒体文件传输至云端处理器，请勿刷新页面...');
 
     try {
-      // Deduct points FIRST
-      await updateDoc(doc(db, 'users', user.uid), {
-        points: profile.points - tokenCost,
-        credits: increment(tokenCost)
-      });
+      let dynamicPrompt = `你是一位世界级的高管演说教练与分析师。请仔细观看/聆听我提供的这段素材。基于你的专业知识，给出极具深度、客观且建设性的点评报告。
 
-      // Upload to Gemini files API using standard Blob functionality
-      const uploadResult = await ai.files.upload({
-        file: file,
-      });
-
-      toast.loading("大模型正在进行素材拆帧与特征转换...", { id: toastId });
-
-      // Poll until state is ACTIVE
-      let fileInfo = await ai.files.get({ name: uploadResult.name });
-      while (fileInfo.state === "PROCESSING") {
-        // Delay to prevent spamming the API
-        await new Promise((resolve) => setTimeout(resolve, 5000));
-        fileInfo = await ai.files.get({ name: uploadResult.name });
-      }
-
-      if (fileInfo.state === "FAILED") {
-        throw new Error("云端视频处理器渲染失败，请检查您的格式是否合规。");
-      }
-
-      toast.loading("特征预处理完毕，Gemini 3.1 Pro 正在开启全面深度分析...", { id: toastId });
-
-      // Fetch dynamic prompt from settings
-      let dynamicPrompt = `你是一位世界级的高管演说教练与分析师。请仔细观看/聆听我提供的这段素材。基于你的专业知识，给出极具深度、客观且建设性的点评报告。\n\n**要求**：\n1. 用纯中文和标准的 Markdown 格式输出，排版专业优雅。\n2. 给出【内容核心摘要】。\n3. 指出【核心优势】和具体的【提升空间】（若条件允许可以指出对应大致的阶段或表现）。\n4. 对于视频，请重点分析【肢体语言、微表情、台风】；对于音频请重点分析【语音、语调、停顿、情绪感染力】。\n5. 在最后给出一个【百分制评分】。`;
+**要求**：
+1. 用纯中文和标准的 Markdown 格式输出，排版专业优雅。
+2. 给出【内容核心摘要】。
+3. 指出【核心优势】和具体的【提升空间】。
+4. 对于视频，请重点分析【肢体语言、微表情、台风】；对于音频请重点分析【语音、语调、停顿、情绪感染力】。
+5. 在最后给出一个【百分制评分】。`;
       try {
-        const promptDoc = await getDoc(doc(db, 'settings', 'prompts'));
-        if (promptDoc.exists() && promptDoc.data().videoAnalysis) {
-            dynamicPrompt = promptDoc.data().videoAnalysis;
-        }
-      } catch (err) {
-         console.warn("Could not fetch custom prompt, using default.");
+        const promptConfig = await getPromptConfig();
+        if (promptConfig.video_analysis_prompt) dynamicPrompt = promptConfig.video_analysis_prompt;
+      } catch {
+        console.warn('Could not fetch custom prompt, using default.');
       }
 
-      // Real analysis call
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-pro-preview",
-        contents: [
-          dynamicPrompt, 
-          { fileData: { fileUri: fileInfo.uri, mimeType: fileInfo.mimeType } }
-        ],
-        config: {
-          temperature: 0.4,
-        }
-      });
-      
-      const text = response.text || "未生成报告。";
-      setReport(text);
-      toast.success("深度分析完成！", { id: toastId });
-      
+      let response: { text: string };
+      if (directUploadEnabled) {
+        setFlowStatus('正在创建上传通道...');
+        const uploadInit = await initMediaUpload(file);
+        setFlowStatus('uploading');
+        const etag = await uploadFileToSignedUrl(uploadInit.upload_url, file, uploadInit.required_headers, setUploadProgress);
+        setFlowStatus('正在确认上传结果...');
+        await completeMediaUpload(uploadInit.upload_id, etag);
+        setFlowStatus('模型分析中，请稍候...');
+        response = await analyzeUploadedMedia(uploadInit.upload_id, dynamicPrompt);
+      } else {
+        response = await videoAnalysis(dynamicPrompt, file);
+      }
+
+      const updatedProfile = await fetchMe();
+      setProfile(updatedProfile);
+      setUser(updatedProfile);
+      const finalReport = response.text || '未生成报告。';
+      setReport(finalReport);
+      if (user) {
+        const titleBase = file.name.replace(/\.[^.]+$/, '') || '视频测评';
+        const title = titleBase.length > 24 ? `${titleBase.slice(0, 24)}...` : titleBase;
+        const id = await saveChatSession(user.uid, 'video-analysis', sessionId, title, [
+          { role: 'model', text: finalReport },
+        ], {
+          sourceFileName: file.name,
+          fileSize: file.size,
+          mimeType: file.type,
+        });
+        if (id && id !== sessionId) setSessionId(id);
+      }
+      setFlowStatus('分析完成');
+      toast.success('深度分析完成！', { id: toastId });
     } catch (e: any) {
       console.error(e);
+      setFlowStatus('分析失败');
       toast.error(`分析过程中发生错误: ${e.message || '未知错误'}`, { id: toastId });
     } finally {
       setLoading(false);
@@ -145,13 +213,25 @@ export default function VideoAnalysis() {
   return (
     <div className="space-y-12">
        <div>
-        <span className="text-xs uppercase tracking-[2px] text-primary mb-6 block">演讲分析</span>
-        <h2 className="text-[32px] font-sans font-light mb-2">教练评测</h2>
+        <div className="flex items-start justify-between gap-4 mb-2">
+          <div>
+            <span className="text-xs uppercase tracking-[2px] text-primary mb-6 block">演讲分析</span>
+            <h2 className="text-[32px] font-sans font-semibold text-black dark:text-foreground mb-2">教练评测</h2>
+          </div>
+          <div className="shrink-0">
+            <HistoryPanel
+              type="video-analysis"
+              currentSessionId={sessionId}
+              onSelectSession={handleSelectSession}
+              onNewSession={handleNewSession}
+            />
+          </div>
+        </div>
         <p className="text-foreground/80 font-sans">上传您的演讲视频或音频。演说大师将深度分析您的表现并提供可操作的反馈。</p>
       </div>
 
       <Card>
-        <CardContent 
+        <CardContent
           className={`pt-0 flex flex-col items-center justify-center min-h-[300px] border border-dashed m-8 transition-colors cursor-pointer relative overflow-hidden ${dragActive ? 'bg-primary/5 border-primary' : 'bg-background border-border'}`}
           onDragEnter={handleDrag}
           onDragLeave={handleDrag}
@@ -160,7 +240,7 @@ export default function VideoAnalysis() {
           onClick={() => fileInputRef.current?.click()}
         >
           <input type="file" ref={fileInputRef} className="hidden" accept="video/mp4,video/quicktime,audio/mpeg,audio/wav" onChange={handleChange} />
-          
+
           {file ? (
             <div className="flex flex-col items-center justify-center space-y-4 py-8">
               <div className="w-16 h-16 border border-primary flex items-center justify-center text-primary bg-primary/10 rounded-none relative">
@@ -172,6 +252,15 @@ export default function VideoAnalysis() {
               <div className="text-center pointer-events-none">
                 <h3 className="font-sans text-lg text-foreground truncate max-w-[280px]" title={file.name}>{file.name}</h3>
                 <p className="text-sm font-mono text-muted-foreground">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
+                {loading && flowStatus === 'uploading' ? (
+                  <p className="text-sm text-primary mt-2">上传进度：{uploadProgress}%</p>
+                ) : null}
+                {flowStatus && flowStatus !== 'uploading' ? (
+                  <p className="text-sm text-primary mt-2">{flowStatus}</p>
+                ) : null}
+                {directUploadEnabled ? (
+                  <p className="text-xs text-muted-foreground mt-2">已启用直传加速：大文件将先上传到对象存储，再发起分析。</p>
+                ) : null}
               </div>
             </div>
           ) : (
@@ -179,43 +268,34 @@ export default function VideoAnalysis() {
               <div className={`w-16 h-16 border rounded-none flex items-center justify-center mb-6 transition-colors ${dragActive ? 'border-primary bg-primary/10' : 'border-border'}`}>
                  <Upload className={`w-6 h-6 transition-colors ${dragActive ? 'text-primary' : 'text-muted-foreground'}`} />
               </div>
-              <h3 className="text-lg font-sans mb-2">拖放文件或点击此处上传</h3>
+              <h3 className="text-lg font-sans font-semibold text-black dark:text-foreground mb-2">拖放文件或点击此处上传</h3>
               <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2">支持 MP4, MOV, WAV, MP3</p>
+              {directUploadEnabled ? <p className="text-xs text-primary">当前已开启直传加速上传</p> : null}
             </div>
           )}
         </CardContent>
-        
+
         <div className="px-8 pb-8 flex justify-center">
-          <Button onClick={(e) => { e.stopPropagation(); handleUploadAndAnalyze(); }} disabled={loading || !file} size="lg" className="min-w-[200px] text-sm">
+          <Button onClick={(e) => { e.stopPropagation(); handleUploadAndAnalyze(); }} disabled={loading || !file} size="lg" className="min-w-[220px] text-sm">
             {loading ? <Loader2 className="w-4 h-4 mr-3 animate-spin" /> : <Mic className="w-4 h-4 mr-3" />}
-            {loading ? "深度分析中..." : `开始进行深度分析 (-${tokenCost} 积分)`}
+            {getButtonLabel()}
           </Button>
         </div>
       </Card>
 
       {report && (
         <div className="hero-analysis flex flex-col h-full relative animate-in fade-in duration-700">
-          <span className="text-xs uppercase tracking-[2px] text-primary mb-6 block">最新评测报告 (Gemini 3.1 Pro)</span>
-          <div className="bg-card border border-border p-8 mb-6">
-            <div className="flex justify-between items-center mb-8 pb-4 border-b border-border">
+          <span className="text-xs uppercase tracking-[2px] text-primary mb-6 block">最新评测报告 (多模态分析引擎)</span>
+          <div className="bg-white dark:bg-card border border-black/8 dark:border-border shadow-sm p-8 md:p-10 mb-6 rounded-2xl text-black dark:text-foreground">
+            <div className="flex justify-between items-center mb-8 pb-4 border-b border-black/8 dark:border-border">
               <div>
-                <h2 className="font-sans text-2xl font-light text-foreground m-0">深度评估报告</h2>
-                <small className="text-muted-foreground uppercase tracking-wider text-xs mt-2 block">刚刚 • 演说大师深度解析实时生成</small>
+                <h2 className="font-sans text-2xl font-semibold text-black dark:text-foreground m-0">深度评估报告</h2>
+                <small className="text-black dark:text-muted-foreground uppercase tracking-wider text-xs mt-2 block">刚刚 • 演说大师深度解析实时生成</small>
               </div>
             </div>
-            
-            <div className="prose prose-sm dark:prose-invert max-w-none text-foreground/90 leading-relaxed font-sans mt-4">
+
+            <div className="analysis-report-prose prose prose-sm dark:prose-invert max-w-none mt-4 text-black dark:text-foreground/90">
               <ReactMarkdown>{report}</ReactMarkdown>
-            </div>
-          </div>
-          
-          <div className="bg-primary/5 border border-dashed border-primary p-6 mt-6">
-            <span className="text-xs uppercase tracking-[2px] block mb-4">Token 解析分析</span>
-            <div className="text-sm font-mono text-primary leading-relaxed">
-              处理模式：多模态真机解析 (Multimodal Analysis)<br/>
-              模型成本基准：¥ 1.00 (Gemini 3.1 Tier1)<br/>
-              用户账户扣除：{tokenCost} 积分<br/>
-              运行状态：平台已确认
             </div>
           </div>
         </div>

@@ -1,10 +1,9 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { Toaster } from 'sonner';
 
-import { auth, db } from './lib/firebase';
+import { fetchMe, getStoredToken } from './lib/api';
+import { applyTheme, getStoredTheme } from './lib/theme';
 import { useUserStore } from './store/userStore';
 import './lib/i18n';
 
@@ -22,51 +21,35 @@ export default function App() {
   const setUser = useUserStore((state: any) => state.setUser);
   const setProfile = useUserStore((state: any) => state.setProfile);
   const setAuthReady = useUserStore((state: any) => state.setAuthReady);
+  const setToken = useUserStore((state: any) => state.setToken);
+  const clearAuth = useUserStore((state: any) => state.clearAuth);
   const isAuthReady = useUserStore((state: any) => state.isAuthReady);
   const theme = useUserStore((state: any) => state.profile?.theme);
 
   useEffect(() => {
-    const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      
-      if (currentUser) {
-        // user logged in, listen to firestore profile
-        const unsubProfile = onSnapshot(doc(db, 'users', currentUser.uid), (docSnap) => {
-          if (docSnap.exists()) {
-            setProfile(docSnap.data() as any);
-          } else {
-            // First time login, create basic profile
-            setDoc(doc(db, 'users', currentUser.uid), {
-              uid: currentUser.uid,
-              displayName: currentUser.displayName,
-              email: currentUser.email,
-              photoURL: currentUser.photoURL,
-              points: 50, // Starter points
-              tier: 'regular',
-              role: 'user',
-              theme: 'system',
-              locale: 'zh',
-              createdAt: serverTimestamp(),
-              checkInCount: 0
-            });
-          }
-          setAuthReady(true);
-        });
-        return () => unsubProfile();
-      } else {
-        setProfile(null);
+    const token = getStoredToken();
+    if (!token) {
+      applyTheme(getStoredTheme() || 'system');
+      clearAuth();
+      return;
+    }
+    setToken(token);
+    fetchMe()
+      .then((me) => {
+        setUser(me);
+        setProfile(me);
+        applyTheme(me.theme);
+      })
+      .catch(() => {
+        clearAuth();
+      })
+      .finally(() => {
         setAuthReady(true);
-      }
-    });
-    return () => unsubAuth();
-  }, [setUser, setProfile, setAuthReady]);
+      });
+  }, [clearAuth, setAuthReady, setProfile, setToken, setUser]);
 
   useEffect(() => {
-    if (theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    applyTheme(theme || getStoredTheme() || 'system');
   }, [theme]);
 
   if (!isAuthReady) {

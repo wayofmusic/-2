@@ -3,20 +3,17 @@ import { useTranslation } from "react-i18next";
 import { useUserStore } from "@/store/userStore";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { auth, db } from "@/lib/firebase";
-import { doc, updateDoc, getDoc, increment } from "firebase/firestore";
-import { getEffectiveAIConfig } from "@/lib/ai";
+import { getPromptConfig } from "@/lib/ai";
+import { consumePoints, speechChat, speechFinalize } from "@/lib/api";
 import { toast } from "sonner";
 import { Loader2, PenTool, ClipboardCopy, MessageSquareText, Settings2, Send, Bot, User as UserIcon, Sparkles, Mic } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
-import { GoogleGenAI } from "@google/genai";
 import { useSpeechRecognition } from "@/lib/useSpeech";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { saveChatSession, ChatSession } from "@/lib/history";
 import { KnowledgeItem, fetchKnowledgeBase, injectKnowledge } from "@/lib/knowledge";
 import { MEMBERSHIP_CONFIG } from "@/constants/membership";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 interface Message {
   role: "user" | "model" | "assistant" | "system";
@@ -25,7 +22,7 @@ interface Message {
 
 export default function SpeechGenerator() {
   const { t } = useTranslation();
-  const { user, profile } = useUserStore();
+  const { user, profile, setProfile, setUser } = useUserStore();
   const tokenCost = profile?.tier === 'vip' ? MEMBERSHIP_CONFIG.CHAT_COST_VIP : MEMBERSHIP_CONFIG.CHAT_COST_REGULAR;
   const [loading, setLoading] = useState(false);
   const [finalLoading, setFinalLoading] = useState(false);
@@ -38,7 +35,6 @@ export default function SpeechGenerator() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState("");
   const { isRecording, toggleRecording } = useSpeechRecognition((text) => setChatInput((prev) => prev + text));
-  const [chatRef, setChatRef] = useState<any>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const [knowledgeList, setKnowledgeList] = useState<KnowledgeItem[]>([]);
   const [interviewPrompt, setInterviewPrompt] = useState("您是一位世界级的顶尖演讲教练与撰稿人。您的任务是通过对话引导用户，挖掘他们演讲背后的深层背景、情感连接、核心痛点和受众特征。在对话中：\n1. 每次只提1-2个关键问题，不要一次性问太多。\n2. 展现专业性，对用户的回答给出正向反馈或深度追问。\n3. 当您认为已经收集到足够的信息（主题、受众、目标、核心故事、预期时长）时，请主动提议为您生成正式讲稿。");
@@ -47,44 +43,20 @@ export default function SpeechGenerator() {
     chatScrollRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
-  // Initializing Chat for Chat Mode
   useEffect(() => {
     const loadInterviewPrompt = async () => {
       try {
-        const promptDoc = await getDoc(doc(db, 'settings', 'prompts'));
-        if (promptDoc.exists() && promptDoc.data().speechInterview) {
-          setInterviewPrompt(promptDoc.data().speechInterview);
+        const promptConfig = await getPromptConfig();
+        if (promptConfig.speech_interview_prompt) {
+          setInterviewPrompt(promptConfig.speech_interview_prompt);
         }
       } catch (e) {
         console.error("Failed to load interview prompt:", e);
       }
     };
-    loadInterviewPrompt().then(() => {
-      if (!chatRef) {
-          initChatMode();
-      }
-    });
+    loadInterviewPrompt();
     fetchKnowledgeBase().then(setKnowledgeList);
   }, []);
-
-  const initChatMode = async () => {
-      try {
-          const config = await getEffectiveAIConfig();
-          const pDoc = await getDoc(doc(db, 'settings', 'prompts'));
-          const sysInst = pDoc.exists() && pDoc.data().speechInterview ? pDoc.data().speechInterview : interviewPrompt;
-          
-          if (config.isNativeGemini) {
-              setChatRef(ai.chats.create({
-                  model: config.model,
-                  config: { systemInstruction: sysInst }
-              }));
-          } else {
-              setChatRef("custom");
-          }
-      } catch (e) {
-          console.error(e);
-      }
-  };
 
   const handleNewSession = () => {
     setSessionId(null);
@@ -103,105 +75,35 @@ export default function SpeechGenerator() {
 
   const handleChatSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chatInput.trim() || loading || !chatRef) return;
+    if (!chatInput.trim() || loading) return;
 
     const userMsg = chatInput.trim();
-    setMessages(prev => [...prev, { role: 'user', text: userMsg }]);
-    setChatInput("");
+    const nextMessages = [...messages, { role: 'user' as const, text: userMsg }];
+    setMessages(nextMessages);
+    setChatInput('');
     setLoading(true);
 
     try {
-        const config = await getEffectiveAIConfig();
-        const pDoc = await getDoc(doc(db, 'settings', 'prompts'));
-        const sysInst = pDoc.exists() && pDoc.data().speechInterview ? pDoc.data().speechInterview : interviewPrompt;
-        
-        let fullResponse = "";
-        setMessages(prev => [...prev, { role: 'model', text: "" }]);
-
-        const payloadMsg = injectKnowledge(userMsg, knowledgeList, 'speech');
-
-        if (config.isNativeGemini) {
-            const stream = await chatRef.sendMessageStream({ message: payloadMsg });
-            for await (const chunk of stream) {
-                if (chunk.text) {
-                    fullResponse += chunk.text;
-                    setMessages(prev => {
-                        const newMsgs = [...prev];
-                        newMsgs[newMsgs.length - 1].text = fullResponse;
-                        return newMsgs;
-                    });
-                }
-            }
-        } else {
-            // Custom API Flow
-            const openAiMessages = [
-                { role: 'system', content: sysInst },
-                ...messages.map(m => ({
-                    role: m.role === 'model' ? 'assistant' : 'user',
-                    content: m.text
-                })),
-                { role: 'user', content: payloadMsg }
-            ];
-
-            const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${config.apiKey}`
-                },
-                body: JSON.stringify({
-                    model: config.model,
-                    messages: openAiMessages,
-                    stream: true
-                })
-            });
-
-            if (!response.body) throw new Error("No stream content");
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let done = false;
-            let buffer = "";
-
-            while (!done) {
-                const { value, done: doneReading } = await reader.read();
-                done = doneReading;
-                if (value) {
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split('\n');
-                    buffer = lines.pop() || "";
-                    for (const line of lines) {
-                        if (line.trim().startsWith('data: ') && line.trim() !== 'data: [DONE]') {
-                            try {
-                                const parsed = JSON.parse(line.trim().substring(6));
-                                const content = parsed.choices?.[0]?.delta?.content || "";
-                                if (content) {
-                                    fullResponse += content;
-                                    setMessages(prev => {
-                                        const newMsgs = [...prev];
-                                        newMsgs[newMsgs.length - 1].text = fullResponse;
-                                        return newMsgs;
-                                    });
-                                }
-                            } catch (e) { }
-                        }
-                    }
-                }
-            }
-        }
-    } catch (e) {
-        console.error(e);
-        toast.error("对话引擎连接失败");
+      const promptConfig = await getPromptConfig();
+      const sysInst = promptConfig.speech_interview_prompt || interviewPrompt;
+      const payloadMsg = injectKnowledge(userMsg, knowledgeList, 'speech');
+      const response = await speechChat(
+        sysInst,
+        messages.map((m) => ({ role: m.role === 'model' ? 'assistant' : m.role, content: m.text })),
+        payloadMsg,
+      );
+      const finalMessages = [...nextMessages, { role: 'model' as const, text: response.text }];
+      setMessages(finalMessages);
+      if (user) {
+        const title = finalMessages.length > 2 ? finalMessages[1].text.substring(0, 20) : userMsg.substring(0, 20);
+        const id = await saveChatSession(user.uid, 'speech', sessionId, title || '新演说', finalMessages, { generatedScript });
+        if (id && id !== sessionId) setSessionId(id);
+      }
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message || '对话引擎连接失败');
     } finally {
-        setLoading(false);
-        if (user) {
-            setMessages(prev => {
-                const title = prev.length > 2 ? prev[1].text.substring(0, 20) : userMsg.substring(0, 20);
-                saveChatSession(user.uid, 'speech', sessionId, title || "新演说", prev, { generatedScript }).then(id => {
-                   if (id && id !== sessionId) setSessionId(id);
-                });
-                return prev;
-            });
-        }
+      setLoading(false);
     }
   };
 
@@ -214,99 +116,34 @@ export default function SpeechGenerator() {
 
     setLoading(true);
     setFinalLoading(true);
-    setGeneratedScript("");
+    setGeneratedScript('');
 
     try {
-        await updateDoc(doc(db, 'users', user.uid), {
-            points: profile.points - tokenCost,
-            credits: increment(tokenCost)
-        });
-        toast("演说大师正在为您捕捉对话灵感...");
+      const updatedProfile = await consumePoints(tokenCost, tokenCost);
+      setProfile(updatedProfile);
+      setUser(updatedProfile);
+      toast('演说大师正在为您捕捉对话灵感...');
 
-        const config = await getEffectiveAIConfig();
-        const chatHistoryStr = messages.map(m => `${m.role === 'user' ? '用户' : '教练'}: ${m.text}`).join('\n');
-        
-        let promptTemplate = "请扮演一位世界级的高管演说撰稿人。基于以下这段【演说教练与用户的对话记录】，提炼核心信息，并撰写一篇高质量的演讲稿。\n\n**对话记录**：\n{chatHistory}\n\n**要求**：\n1. 用纯中文输出，采用专业、优雅的排版（Markdown）。重点词句请使用 **加粗**。\n2. 包含一个抓人眼球的开场白（Hook）。\n3. 正文部分分成清晰的 3-4 个段落，每个段落带有一个核心小标题。\n4. 包含一个强有力的结尾，带有明确的 Call to Action (行动呼吁)。\n5. 在某些关键的长难句或情绪点，请用小括号给出（停顿指示或肢体语言建议）。";
-        
-        try {
-            const promptDoc = await getDoc(doc(db, 'settings', 'prompts'));
-            if (promptDoc.exists() && promptDoc.data().speechGeneratorChat) {
-                promptTemplate = promptDoc.data().speechGeneratorChat;
-            } else if (promptDoc.exists() && promptDoc.data().speechGenerator) {
-                // Fallback to basic prompt but adapt it for chat history context
-                promptTemplate = "请扮演一位世界级的高管演说撰稿人。基于以下这段【对话记录】提炼信息：\n{chatHistory}\n\n" + promptDoc.data().speechGenerator;
-            }
-        } catch (e) { }
+      const chatHistoryStr = messages.map(m => `${m.role === 'user' ? '用户' : '教练'}: ${m.text}`).join('\n');
+      let promptTemplate = '请扮演一位世界级的高管演说撰稿人。基于以下这段【演说教练与用户的对话记录】，提炼核心信息，并撰写一篇高质量的演讲稿。\n\n**对话记录**：\n{chatHistory}\n\n**要求**：\n1. 用纯中文输出，采用专业、优雅的排版（Markdown）。重点词句请使用 **加粗**。\n2. 包含一个抓人眼球的开场白（Hook）。\n3. 正文部分分成清晰的 3-4 个段落，每个段落带有一个核心小标题。\n4. 包含一个强有力的结尾，带有明确的 Call to Action (行动呼吁)。\n5. 在某些关键的长难句或情绪点，请用小括号给出（停顿指示或肢体语言建议）。';
+      try {
+        const promptConfig = await getPromptConfig();
+        if (promptConfig.speech_generator_chat_prompt) promptTemplate = promptConfig.speech_generator_chat_prompt;
+      } catch (e) {}
 
-        const finalPrompt = promptTemplate.replace(/{chatHistory}/g, chatHistoryStr);
-        let contentBuffer = "";
-
-        if (!config.isNativeGemini) {
-            const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${config.apiKey}`
-                },
-                body: JSON.stringify({
-                    model: config.model,
-                    messages: [{ role: 'user', content: finalPrompt }],
-                    stream: true
-                })
-            });
-
-            if (!response.body) throw new Error("No stream content");
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let done = false;
-            let buffer = "";
-
-            while (!done) {
-                const { value, done: doneReading } = await reader.read();
-                done = doneReading;
-                if (value) {
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split('\n');
-                    buffer = lines.pop() || "";
-                    for (const line of lines) {
-                        if (line.trim().startsWith('data: ') && line.trim() !== 'data: [DONE]') {
-                            try {
-                                const parsed = JSON.parse(line.trim().substring(6));
-                                const content = parsed.choices?.[0]?.delta?.content || "";
-                                if (content) {
-                                    contentBuffer += content;
-                                    setGeneratedScript(contentBuffer);
-                                }
-                            } catch (e) { }
-                        }
-                    }
-                }
-            }
-            if (user && sessionId) {
-              const title = messages.length > 1 ? messages[1].text.substring(0, 20) : "新演说";
-              await saveChatSession(user.uid, 'speech', sessionId, title, messages, { generatedScript: contentBuffer });
-            }
-        } else {
-            const model = ai.getGenerativeModel({ model: config.model });
-            const result = await model.generateContentStream(finalPrompt);
-            for await (const chunk of result.stream) {
-                const chunkText = chunk.text();
-                if (chunkText) {
-                    contentBuffer += chunkText;
-                    setGeneratedScript(contentBuffer);
-                }
-            }
-            if (user && sessionId) {
-              const title = messages.length > 1 ? messages[1].text.substring(0, 20) : "新演说";
-              await saveChatSession(user.uid, 'speech', sessionId, title, messages, { generatedScript: contentBuffer });
-            }
-        }
+      const finalPrompt = promptTemplate.replace(/{chatHistory}/g, chatHistoryStr);
+      const response = await speechFinalize(finalPrompt);
+      setGeneratedScript(response.text);
+      if (user && sessionId) {
+        const title = messages.length > 1 ? messages[1].text.substring(0, 20) : '新演说';
+        await saveChatSession(user.uid, 'speech', sessionId, title, messages, { generatedScript: response.text });
+      }
     } catch (e) {
-        console.error(e);
-        toast.error("生成失败");
+      console.error(e);
+      toast.error('生成失败');
     } finally {
-        setLoading(false);
-        setFinalLoading(false);
+      setLoading(false);
+      setFinalLoading(false);
     }
   };
 

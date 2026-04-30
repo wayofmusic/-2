@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     alipay_public_key: str = ""
     alipay_private_key: str = ""
 
+    wechat_mini_app_id: str = ""
+    wechat_mini_app_secret: str = ""
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.app_cors_origins.split(",") if origin.strip()]

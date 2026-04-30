@@ -39,8 +39,28 @@ def _ensure_ai_config_columns() -> None:
             conn.execute(text(statement))
 
 
+def _ensure_user_wechat_columns() -> None:
+    inspector = inspect(engine)
+    columns = {column['name'] for column in inspector.get_columns('users')}
+    statements: list[str] = []
+    if 'wechat_openid' not in columns:
+        statements.append("ALTER TABLE users ADD COLUMN wechat_openid VARCHAR(120)")
+        statements.append("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_wechat_openid ON users (wechat_openid)")
+    if 'wechat_unionid' not in columns:
+        statements.append("ALTER TABLE users ADD COLUMN wechat_unionid VARCHAR(120)")
+        statements.append("CREATE INDEX IF NOT EXISTS ix_users_wechat_unionid ON users (wechat_unionid)")
+    if 'wechat_session_key' not in columns:
+        statements.append("ALTER TABLE users ADD COLUMN wechat_session_key VARCHAR(255)")
+    if not statements:
+        return
+    with engine.begin() as conn:
+        for statement in statements:
+            conn.execute(text(statement))
+
+
 def init_db() -> None:
     from app.models import chat, knowledge, media, payment, settings as setting_models, user  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _ensure_ai_config_columns()
+    _ensure_user_wechat_columns()

@@ -69,6 +69,116 @@ function request(path, options = {}) {
   })
 }
 
+function createUtf8StreamDecoder() {
+  if (typeof TextDecoder !== 'undefined') {
+    const decoder = new TextDecoder('utf-8')
+    return {
+      decode(buffer, done) {
+        return decoder.decode(buffer, { stream: !done })
+      }
+    }
+  }
+
+  let pending = []
+  return {
+    decode(buffer, done) {
+      const bytes = pending.concat(Array.prototype.slice.call(new Uint8Array(buffer || new ArrayBuffer(0))))
+      pending = []
+      let result = ''
+      for (let i = 0; i < bytes.length; i += 1) {
+        const byte = bytes[i]
+        if (byte < 0x80) {
+          result += String.fromCharCode(byte)
+          continue
+        }
+        let needed = 0
+        let code = 0
+        if ((byte & 0xe0) === 0xc0) { needed = 1; code = byte & 0x1f }
+        else if ((byte & 0xf0) === 0xe0) { needed = 2; code = byte & 0x0f }
+        else if ((byte & 0xf8) === 0xf0) { needed = 3; code = byte & 0x07 }
+        else { continue }
+        if (i + needed >= bytes.length) {
+          pending = bytes.slice(i)
+          break
+        }
+        for (let j = 1; j <= needed; j += 1) code = (code << 6) | (bytes[i + j] & 0x3f)
+        i += needed
+        if (code > 0xffff) {
+          code -= 0x10000
+          result += String.fromCharCode(0xd800 + (code >> 10), 0xdc00 + (code & 0x3ff))
+        } else {
+          result += String.fromCharCode(code)
+        }
+      }
+      if (done && pending.length) pending = []
+      return result
+    }
+  }
+}
+
+function requestStream(path, options = {}) {
+  const token = getStoredToken()
+  const header = Object.assign({
+    'Content-Type': 'application/json',
+    Accept: 'text/plain'
+  }, options.header || {})
+
+  if (token) {
+    header.Authorization = `Bearer ${token}`
+  }
+
+  return new Promise((resolve, reject) => {
+    let fullText = ''
+    let settled = false
+    const decoder = createUtf8StreamDecoder()
+    const task = wx.request({
+      url: `${API_BASE_URL}${path}`,
+      method: options.method || 'POST',
+      data: options.data || {},
+      header,
+      timeout: options.timeout || 120000,
+      enableChunked: true,
+      responseType: 'arraybuffer',
+      success(res) {
+        if (settled) return
+        settled = true
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          const finalChunk = fullText
+            ? decoder.decode(new ArrayBuffer(0), true)
+            : decoder.decode(res.data || new ArrayBuffer(0), true)
+          if (finalChunk) {
+            fullText += finalChunk
+            if (options.onChunk) options.onChunk(finalChunk, fullText)
+          }
+          resolve({ text: fullText })
+          return
+        }
+        let detail = `请求失败：${res.statusCode}`
+        try {
+          const body = decoder.decode(res.data, true)
+          const parsed = JSON.parse(body || '{}')
+          detail = parsed.detail || parsed.message || detail
+        } catch (e) {}
+        reject(new Error(detail))
+      },
+      fail(err) {
+        if (settled) return
+        settled = true
+        reject(new Error(err.errMsg || '网络连接失败'))
+      }
+    })
+
+    if (task && task.onChunkReceived) {
+      task.onChunkReceived((res) => {
+        const chunk = decoder.decode(res.data, false)
+        if (!chunk) return
+        fullText += chunk
+        if (options.onChunk) options.onChunk(chunk, fullText)
+      })
+    }
+  })
+}
+
 function loginWithWechatCode(code) {
   return request('/mp/auth/login', {
     method: 'POST',
@@ -130,11 +240,33 @@ function speechChat(systemInstruction, messages, userMessage) {
   })
 }
 
+function speechChatStream(systemInstruction, messages, userMessage, onChunk) {
+  return requestStream('/ai/speech/chat/stream', {
+    method: 'POST',
+    data: {
+      system_instruction: systemInstruction,
+      messages,
+      user_message: userMessage
+    },
+    timeout: 120000,
+    onChunk
+  })
+}
+
 function speechFinalize(prompt) {
   return request('/ai/speech/finalize', {
     method: 'POST',
     data: { prompt },
     timeout: 90000
+  })
+}
+
+function speechFinalizeStream(prompt, onChunk) {
+  return requestStream('/ai/speech/finalize/stream', {
+    method: 'POST',
+    data: { prompt },
+    timeout: 180000,
+    onChunk
   })
 }
 
@@ -176,8 +308,22 @@ function psychologyChat(systemInstruction, messages, userMessage) {
   })
 }
 
+function psychologyChatStream(systemInstruction, messages, userMessage, onChunk) {
+  return requestStream('/ai/psychology/chat/stream', {
+    method: 'POST',
+    data: {
+      system_instruction: systemInstruction,
+      messages,
+      user_message: userMessage
+    },
+    timeout: 120000,
+    onChunk
+  })
+}
+
 module.exports = {
   request,
+  requestStream,
   getStoredToken,
   setStoredToken,
   normalizeUser,
@@ -188,6 +334,9 @@ module.exports = {
   updatePassword,
   analyzeMediaFile,
   speechChat,
+  speechChatStream,
   speechFinalize,
-  psychologyChat
+  speechFinalizeStream,
+  psychologyChat,
+  psychologyChatStream
 }

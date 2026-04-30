@@ -85,13 +85,18 @@ def _extract_openai_content(data: dict[str, Any]) -> str | None:
     return None
 
 
-def _chat_via_openai_compatible(base_url: str, api_key: str, model: str, system_instruction: str, messages: list[dict], user_message: str) -> str:
+def _build_chat_messages(system_instruction: str, messages: list[dict], user_message: str) -> list[dict[str, str]]:
     payload_messages: list[dict[str, str]] = []
     if system_instruction.strip():
         payload_messages.append({'role': 'system', 'content': system_instruction})
     for message in messages:
         payload_messages.append({'role': _normalize_role(message['role']), 'content': message['content']})
     payload_messages.append({'role': 'user', 'content': user_message})
+    return payload_messages
+
+
+def _chat_via_openai_compatible(base_url: str, api_key: str, model: str, system_instruction: str, messages: list[dict], user_message: str) -> str:
+    payload_messages = _build_chat_messages(system_instruction, messages, user_message)
 
     try:
         response = httpx.post(
@@ -109,6 +114,37 @@ def _chat_via_openai_compatible(base_url: str, api_key: str, model: str, system_
     if not text:
         raise HTTPException(status_code=502, detail='第三方接口返回空响应')
     return str(text)
+
+
+def _iter_openai_stream_text(base_url: str, api_key: str, model: str, payload_messages: list[dict[str, str]]):
+    try:
+        with httpx.stream(
+            'POST',
+            f"{_normalize_base_url(base_url)}/chat/completions",
+            headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'},
+            json={'model': model, 'messages': payload_messages, 'temperature': 0.7, 'stream': True},
+            timeout=120,
+        ) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if not line:
+                    continue
+                if line.startswith('data:'):
+                    line = line[5:].strip()
+                if line == '[DONE]':
+                    break
+                try:
+                    import json
+                    data = json.loads(line)
+                except Exception:
+                    continue
+                choice = (data.get('choices') or [{}])[0]
+                delta = choice.get('delta') or {}
+                content = delta.get('content')
+                if isinstance(content, str) and content:
+                    yield content
+    except Exception as exc:
+        _raise_openai_http_error(exc)
 
 
 def _text_via_openai_compatible(base_url: str, api_key: str, model: str, prompt: str) -> str:
@@ -206,6 +242,59 @@ def _text_via_openai_multimodal(base_url: str, api_key: str, model: str, prompt:
     if not text:
         raise HTTPException(status_code=502, detail='第三方多模态接口返回空响应')
     return str(text)
+
+
+def generate_chat_reply_stream(system_instruction: str, messages: list[dict], user_message: str, model: str = 'gemini-2.5-flash'):
+    provider = _current_provider_choice(for_finalize=False)
+    if provider['kind'] == 'openai_compatible':
+        yield from _iter_openai_stream_text(
+            provider['base_url'],
+            provider['api_key'],
+            provider['model'],
+            _build_chat_messages(system_instruction, messages, user_message),
+        )
+        return
+
+    client = get_client()
+    contents = []
+    for message in messages:
+        role = 'model' if message['role'] in {'assistant', 'model'} else message['role']
+        contents.append(genai_types.Content(role=role, parts=[genai_types.Part(text=message['content'])]))
+    contents.append(genai_types.Content(role='user', parts=[genai_types.Part(text=user_message)]))
+    try:
+        response_stream = client.models.generate_content_stream(
+            model=provider.get('model', model),
+            contents=contents,
+            config=genai_types.GenerateContentConfig(system_instruction=system_instruction),
+        )
+        for chunk in response_stream:
+            text = getattr(chunk, 'text', None)
+            if text:
+                yield text
+    except Exception as exc:
+        _raise_ai_http_error(exc)
+
+
+def generate_text_stream(prompt: str, model: str = 'gemini-2.5-pro'):
+    provider = _current_provider_choice(for_finalize=True)
+    if provider['kind'] == 'openai_compatible':
+        yield from _iter_openai_stream_text(
+            provider['base_url'],
+            provider['api_key'],
+            provider['model'],
+            [{'role': 'user', 'content': prompt}],
+        )
+        return
+
+    client = get_client()
+    try:
+        response_stream = client.models.generate_content_stream(model=provider.get('model', model), contents=prompt)
+        for chunk in response_stream:
+            text = getattr(chunk, 'text', None)
+            if text:
+                yield text
+    except Exception as exc:
+        _raise_ai_http_error(exc)
 
 
 def generate_chat_reply(system_instruction: str, messages: list[dict], user_message: str, model: str = 'gemini-2.5-flash') -> str:

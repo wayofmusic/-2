@@ -270,6 +270,18 @@ function speechFinalizeStream(prompt, onChunk) {
   })
 }
 
+function createWechatJsapiOrder(productCode) {
+  return request('/payments/wechat/jsapi-orders', {
+    method: 'POST',
+    data: { product_code: productCode },
+    timeout: 60000
+  })
+}
+
+function fetchPaymentOrder(outTradeNo, refresh) {
+  return request(`/payments/orders/${outTradeNo}${refresh ? '?refresh=true' : ''}`)
+}
+
 function analyzeMediaFile(filePath, prompt) {
   const token = getStoredToken()
   return new Promise((resolve, reject) => {
@@ -332,6 +344,8 @@ module.exports = {
   fetchMe,
   updateProfile,
   updatePassword,
+  createWechatJsapiOrder,
+  fetchPaymentOrder,
   analyzeMediaFile,
   speechChat,
   speechChatStream,

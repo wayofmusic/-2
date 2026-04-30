@@ -96,6 +96,8 @@ Page({
 
   goLogin() { wx.navigateTo({ url: '/pages/login/login' }) },
 
+  goPricing() { wx.navigateTo({ url: '/pages/pricing/pricing' }) },
+
   switchThemeMode(e) {
     const mode = e.currentTarget.dataset.mode
     const app = getApp()

@@ -27,6 +27,12 @@ from app.services.alipay import (
     query_order,
     verify_signature,
 )
+from app.services.wechat_pay import (
+    WechatPayError,
+    create_jsapi_order,
+    decrypt_notify_resource,
+    trade_success,
+)
 
 router = APIRouter()
 
@@ -120,6 +126,43 @@ def create_order(
     return PaymentOrderCreateResponse(order=_serialize_order(order))
 
 
+@router.post("/wechat/jsapi-orders", response_model=PaymentOrderCreateResponse)
+def create_wechat_jsapi_order(
+    payload: PaymentOrderCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PaymentOrderCreateResponse:
+    if not current_user.wechat_openid:
+        raise HTTPException(status_code=400, detail="当前账号未绑定微信 OpenID，请使用微信小程序登录后再支付")
+    try:
+        product = get_product(payload.product_code)
+        out_trade_no = uuid4().hex
+        prepay = create_jsapi_order(
+            out_trade_no=out_trade_no,
+            openid=current_user.wechat_openid,
+            subject=product.subject,
+            amount_cents=product.amount_cents,
+        )
+    except (AlipayError, WechatPayError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    order = PaymentOrder(
+        user_id=current_user.id,
+        provider="wechat",
+        product_code=product.code,
+        subject=product.subject,
+        description=product.description,
+        amount_cents=product.amount_cents,
+        status="pending",
+        out_trade_no=prepay.out_trade_no,
+        payment_url=prepay.prepay_id,
+    )
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    return PaymentOrderCreateResponse(order=_serialize_order(order), payment_params=prepay.payment_params)
+
+
 @router.get("/orders/{out_trade_no}", response_model=PaymentOrderStatusResponse)
 def get_order(
     out_trade_no: str,
@@ -131,7 +174,7 @@ def get_order(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    if refresh and order.status == "pending":
+    if refresh and order.status == "pending" and order.provider == "alipay":
         try:
             result = query_order(out_trade_no)
         except AlipayError:
@@ -182,3 +225,41 @@ async def alipay_notify(request: Request, db: Session = Depends(get_db)) -> str:
         db.commit()
 
     return "success"
+
+
+@router.post("/wechat/notify")
+async def wechat_pay_notify(request: Request, db: Session = Depends(get_db)) -> dict[str, str]:
+    payload = await request.json()
+    resource = payload.get("resource") or {}
+    try:
+        data = decrypt_notify_resource(resource)
+    except WechatPayError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    out_trade_no = data.get("out_trade_no")
+    if not out_trade_no:
+        raise HTTPException(status_code=400, detail="Missing out_trade_no")
+
+    order = db.scalar(select(PaymentOrder).where(PaymentOrder.out_trade_no == out_trade_no))
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    user = db.get(User, order.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if trade_success(data):
+        amount = data.get("amount") or {}
+        paid_total = amount.get("total")
+        if paid_total is not None and int(paid_total) != order.amount_cents:
+            raise HTTPException(status_code=400, detail="Paid amount does not match order amount")
+        changed = _mark_paid(order, user, trade_no=data.get("transaction_id"), raw_notify=data)
+        db.add(order)
+        if changed:
+            db.add(user)
+        db.commit()
+    else:
+        order.raw_notify = json.dumps(data, ensure_ascii=False)
+        db.add(order)
+        db.commit()
+
+    return {"code": "SUCCESS", "message": "成功"}

@@ -1,0 +1,46 @@
+<view class="container {{themeClass}}">
+  <view class="hero pricing-hero">
+    <view class="eyebrow">会员与积分</view>
+    <view class="title">充值 VIP / 积分</view>
+    <view class="subtitle">小程序内使用微信支付，支付成功后权益由服务器自动到账。</view>
+  </view>
+
+  <view wx:if="{{user}}" class="account-card card">
+    <view>
+      <view class="card-title">当前账户</view>
+      <view class="card-desc">{{user.tier === 'vip' ? 'VIP 会员' : '普通会员'}} · 当前积分 {{user.points}} 点</view>
+    </view>
+    <button wx:if="{{activeOutTradeNo}}" class="mini-refresh" data-trade="{{activeOutTradeNo}}" bindtap="refreshOrder">刷新订单</button>
+  </view>
+
+  <view class="product-list">
+    <view wx:for="{{products}}" wx:key="code" class="card product-card {{item.type === 'vip' ? 'vip-card' : ''}}">
+      <view class="product-top">
+        <view>
+          <view class="product-name">{{item.name}}</view>
+          <view class="card-desc">{{item.desc}}</view>
+        </view>
+        <view wx:if="{{item.badge}}" class="badge">{{item.badge}}</view>
+      </view>
+      <view class="price">{{item.price}}</view>
+      <view class="feature-list">
+        <view wx:for="{{item.features}}" wx:key="index" wx:for-item="feature" class="feature">✓ {{feature}}</view>
+      </view>
+      <button class="primary-btn" loading="{{payingCode === item.code}}" disabled="{{hasPaying}}" data-code="{{item.code}}" bindtap="startPay">
+        微信支付
+      </button>
+    </view>
+  </view>
+
+  <view wx:if="{{activeOrder}}" class="card order-card">
+    <view class="card-title">最近订单</view>
+    <view class="card-desc">订单号：{{activeOutTradeNo}}</view>
+    <view class="order-status {{activeOrder.status === 'paid' ? 'paid' : ''}}">{{activeOrder.status === 'paid' ? '已支付' : '待支付 / 等待回调'}}</view>
+    <button class="secondary-btn" data-trade="{{activeOutTradeNo}}" bindtap="refreshOrder">刷新支付状态</button>
+  </view>
+
+  <view class="card notice-card">
+    <view class="card-title">接入说明</view>
+    <view class="card-desc">正式支付需要在后台配置微信商户号、商户证书序列号、APIv3 密钥和商户私钥。未配置前页面会提示“支付暂不可用”。</view>
+  </view>
+</view>

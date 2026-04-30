@@ -1,0 +1,137 @@
+.pricing-hero {
+  background: linear-gradient(135deg, #23170a, #a97912);
+}
+
+.account-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.mini-refresh {
+  margin: 0;
+  width: auto;
+  min-width: 150rpx;
+  height: 64rpx;
+  line-height: 64rpx;
+  border-radius: 999rpx;
+  color: #7a4d00;
+  background: #fff2c2;
+  font-size: 24rpx;
+}
+
+.product-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.product-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.vip-card {
+  border: 2rpx solid rgba(184, 134, 11, 0.28);
+  background: linear-gradient(180deg, #fff9e8, #fffdf8);
+}
+
+.product-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18rpx;
+}
+
+.product-name {
+  font-size: 34rpx;
+  font-weight: 800;
+  color: #2d2417;
+}
+
+.badge {
+  flex: 0 0 auto;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  color: #fff;
+  background: linear-gradient(135deg, #d6a019, #8f5c00);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.price {
+  margin-top: 20rpx;
+  font-size: 56rpx;
+  font-weight: 900;
+  color: #b8860b;
+}
+
+.feature-list {
+  margin: 18rpx 0 26rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.feature {
+  color: #5f5445;
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+
+.order-card {
+  border-style: dashed;
+}
+
+.order-status {
+  margin: 18rpx 0;
+  display: inline-flex;
+  padding: 10rpx 18rpx;
+  border-radius: 999rpx;
+  color: #8a5b00;
+  background: #fff0bd;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.order-status.paid {
+  color: #12723a;
+  background: #dff7e8;
+}
+
+.notice-card {
+  margin-bottom: 40rpx;
+}
+
+.theme-dark .mini-refresh {
+  color: #ffd873;
+  background: rgba(255, 216, 115, 0.12);
+}
+
+.theme-dark .vip-card {
+  border-color: rgba(255, 216, 115, 0.28);
+  background: linear-gradient(180deg, rgba(255, 216, 115, 0.10), rgba(21, 18, 11, 0.92));
+}
+
+.theme-dark .product-name {
+  color: #fff8df;
+}
+
+.theme-dark .feature {
+  color: #d8ccb4;
+}
+
+.theme-dark .price {
+  color: #ffd873;
+}
+
+.theme-dark .order-status {
+  color: #ffd873;
+  background: rgba(255, 216, 115, 0.12);
+}
+
+.theme-dark .order-status.paid {
+  color: #9af0b5;
+  background: rgba(154, 240, 181, 0.12);
+}

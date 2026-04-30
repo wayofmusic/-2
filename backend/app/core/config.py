@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     wechat_mini_app_id: str = ""
     wechat_mini_app_secret: str = ""
 
+    wechat_pay_mch_id: str = ""
+    wechat_pay_mch_serial_no: str = ""
+    wechat_pay_private_key: str = ""
+    wechat_pay_api_v3_key: str = ""
+    wechat_pay_notify_url: str = ""
+    wechat_pay_api_base_url: str = "https://api.mch.weixin.qq.com"
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.app_cors_origins.split(",") if origin.strip()]

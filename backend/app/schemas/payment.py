@@ -22,8 +22,17 @@ class PaymentOrderPublic(BaseModel):
     updated_at: datetime
 
 
+class WechatPaymentParams(BaseModel):
+    timeStamp: str
+    nonceStr: str
+    package: str
+    signType: str = "RSA"
+    paySign: str
+
+
 class PaymentOrderCreateResponse(BaseModel):
     order: PaymentOrderPublic
+    payment_params: WechatPaymentParams | None = None
 
 
 class PaymentOrderStatusResponse(BaseModel):

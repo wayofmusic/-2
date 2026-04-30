@@ -34,6 +34,12 @@
       <view class="stat"><text>{{user.checkInCount}}</text><text>签到次数</text></view>
     </view>
 
+    <view class="card pay-card">
+      <view class="card-title">VIP 与积分充值</view>
+      <view class="card-desc">使用微信支付开通 VIP 或充值积分，支付成功后自动到账。</view>
+      <button class="primary-btn" bindtap="goPricing">充值 / 开通 VIP</button>
+    </view>
+
     <view class="card form-card">
       <view class="card-title">完善资料</view>
       <view class="card-desc">微信登录不会自动给出真实邮箱；建议绑定邮箱并设置密码，后续网页端也可登录。</view>

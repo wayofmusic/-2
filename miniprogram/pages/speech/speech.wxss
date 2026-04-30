@@ -12,6 +12,4 @@
   letter-spacing: 2rpx;
 }
 
-@media (prefers-color-scheme: dark) {
-  .message-label { color: #f0c96b; }
-}
+.theme-dark .message-label { color: #f0c96b; }

@@ -20,13 +20,11 @@
 .coach-note .card-title { color: #fffaf0; }
 .coach-note .card-desc { color: rgba(255,250,240,.76); }
 
-@media (prefers-color-scheme: dark) {
-  .section-title { color: #fff4dd; }
-  .feature-card { background: #19140f; border-color: rgba(240,201,107,.16); box-shadow: 0 12rpx 34rpx rgba(0,0,0,.22); }
-  .feature-card.gold { background: linear-gradient(135deg, #21170b 0%, #19140f 100%); border-color: rgba(240,201,107,.26); }
-  .feature-icon { background: rgba(240,201,107,.14); }
-  .feature-title { color: #fff4dd; }
-  .feature-desc { color: #b7aa96; }
-  .arrow { color: #f0c96b; }
-  .coach-note { background: #0c0906; border-color: rgba(240,201,107,.18); }
-}
+.theme-dark .section-title { color: #fff4dd; }
+.theme-dark .feature-card { background: #19140f; border-color: rgba(240,201,107,.16); box-shadow: 0 12rpx 34rpx rgba(0,0,0,.22); }
+.theme-dark .feature-card.gold { background: linear-gradient(135deg, #21170b 0%, #19140f 100%); border-color: rgba(240,201,107,.26); }
+.theme-dark .feature-icon { background: rgba(240,201,107,.14); }
+.theme-dark .feature-title { color: #fff4dd; }
+.theme-dark .feature-desc { color: #b7aa96; }
+.theme-dark .arrow { color: #f0c96b; }
+.theme-dark .coach-note { background: #0c0906; border-color: rgba(240,201,107,.18); }

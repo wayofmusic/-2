@@ -6,6 +6,4 @@
   text-align: center;
 }
 
-@media (prefers-color-scheme: dark) {
-  .login-page .tip { color: #9f9482; }
-}
+.theme-dark.login-page .tip { color: #9f9482; }

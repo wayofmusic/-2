@@ -7,6 +7,7 @@ const WELCOME_TEXT = '您好，我是您的专属演说教练。请先告诉我�
 
 Page({
   data: {
+    themeClass: 'theme-light',
     input: '',
     chatLoading: false,
     finalLoading: false,

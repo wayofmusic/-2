@@ -2,7 +2,13 @@ const { doLogin } = require('../../utils/auth')
 
 Page({
   data: {
-    loading: false
+    loading: false,
+    themeClass: 'theme-light'
+  },
+
+  onShow() {
+    const app = getApp()
+    if (app.getThemeState) this.setData(app.getThemeState())
   },
 
   handleLogin() {

@@ -3,16 +3,25 @@ const { fetchMe, updateProfile, updatePassword } = require('../../utils/api')
 
 Page({
   data: {
+    themeClass: 'theme-light',
     user: null,
     refreshing: false,
     savingProfile: false,
     savingPassword: false,
     profileForm: { display_name: '', email: '', phone: '' },
-    passwordForm: { current_password: '', new_password: '' }
+    passwordForm: { current_password: '', new_password: '' },
+    themeOptions: [
+      { value: 'system', label: '跟随系统' },
+      { value: 'light', label: '浅色' },
+      { value: 'dark', label: '深色' }
+    ],
+    themeMode: 'system',
+    themeModeLabel: '跟随系统'
   },
 
   onShow() {
     const app = getApp()
+    if (app.getThemeState) this.setData(app.getThemeState())
     if (app.globalData.user) this.applyUser(app.globalData.user)
     else ensureLogin().then(({ user }) => this.applyUser(user)).catch(() => this.setData({ user: null }))
   },
@@ -86,6 +95,15 @@ Page({
   },
 
   goLogin() { wx.navigateTo({ url: '/pages/login/login' }) },
+
+  switchThemeMode(e) {
+    const mode = e.currentTarget.dataset.mode
+    const app = getApp()
+    if (!app.setThemeMode) return
+    const themeState = app.setThemeMode(mode)
+    this.setData(themeState)
+    wx.showToast({ title: `已切换为${themeState.themeModeLabel}`, icon: 'none' })
+  },
 
   handleLogout() {
     wx.showModal({

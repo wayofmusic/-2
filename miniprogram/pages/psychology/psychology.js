@@ -7,6 +7,7 @@ const WELCOME_TEXT = '您好，我是您的专属心理教练。对公开演讲�
 
 Page({
   data: {
+    themeClass: 'theme-light',
     input: '',
     loading: false,
     messages: [messageWithMarkdown('assistant', WELCOME_TEXT)]

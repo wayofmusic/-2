@@ -1,4 +1,4 @@
-<view class="container">
+<view class="container {{themeClass}}">
   <view class="hero video-hero">
     <view class="eyebrow">表达测评</view>
     <view class="title">上传一段演讲，让 AI 做教练复盘</view>

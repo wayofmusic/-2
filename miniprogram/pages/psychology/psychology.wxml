@@ -1,4 +1,4 @@
-<view class="container">
+<view class="container {{themeClass}}">
   <view class="hero">
     <view class="eyebrow">自信实验室</view>
     <view class="title">心理疏导</view>

@@ -12,6 +12,7 @@ const DEFAULT_PROMPT = `你是一位专业的演讲表达教练。请分析这�
 
 Page({
   data: {
+    themeClass: 'theme-light',
     user: null,
     file: null,
     loading: false,
@@ -22,6 +23,7 @@ Page({
 
   onShow() {
     const app = getApp()
+    if (app.getThemeState) this.setData(app.getThemeState())
     if (app.globalData.user) this.setData({ user: app.globalData.user })
     else ensureLogin().then(({ user }) => this.setData({ user })).catch(() => this.setData({ user: null }))
   },

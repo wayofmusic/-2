@@ -10,10 +10,14 @@
 .field-label { margin: 26rpx 6rpx 12rpx; color: #5d4a2c; font-size: 25rpx; font-weight: 700; }
 .danger { color: #9f2a24; background: rgba(159, 42, 36, 0.08); }
 
-@media (prefers-color-scheme: dark) {
-  .stat { background: #19140f; border-color: rgba(240,201,107,.16); }
-  .stat text:first-child { color: #fff4dd; }
-  .stat text:last-child { color: #9f9482; }
-  .field-label { color: #d8cbb6; }
-  .danger { color: #ffaaa3; background: rgba(255, 112, 100, 0.12); }
-}
+.theme-card { margin-top: 24rpx; }
+.theme-switch { margin-top: 22rpx; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14rpx; }
+.theme-option { margin: 0; padding: 0; height: 68rpx; line-height: 68rpx; border-radius: 999rpx; background: rgba(184,134,11,.10); color: #7a5609; font-size: 25rpx; font-weight: 700; }
+.theme-option.active { background: #b8860b; color: #fff; }
+.theme-dark .stat { background: #19140f; border-color: rgba(240,201,107,.16); }
+.theme-dark .stat text:first-child { color: #fff4dd; }
+.theme-dark .stat text:last-child { color: #9f9482; }
+.theme-dark .field-label { color: #d8cbb6; }
+.theme-dark .danger { color: #ffaaa3; background: rgba(255, 112, 100, 0.12); }
+.theme-dark .theme-option { background: rgba(240,201,107,.14); color: #f0c96b; }
+.theme-dark .theme-option.active { background: #d5a226; color: #14100b; }

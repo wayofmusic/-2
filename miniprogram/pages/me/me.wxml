@@ -1,8 +1,20 @@
-<view class="container">
+<view class="container {{themeClass}}">
   <view class="hero profile-hero">
     <view class="eyebrow">账户中心</view>
     <view class="title">我的演说大师</view>
     <view class="subtitle">完善昵称、邮箱和密码，让微信账号也能在网页端继续使用。</view>
+  </view>
+
+  <view class="card theme-card">
+    <view class="theme-head">
+      <view>
+        <view class="card-title">显示模式</view>
+        <view class="card-desc">当前：{{themeModeLabel}}。可手动切换，也可以跟随手机系统。</view>
+      </view>
+    </view>
+    <view class="theme-switch">
+      <button wx:for="{{themeOptions}}" wx:key="value" class="theme-option {{themeMode === item.value ? 'active' : ''}}" data-mode="{{item.value}}" bindtap="switchThemeMode">{{item.label}}</button>
+    </view>
   </view>
 
   <view wx:if="{{user}}">

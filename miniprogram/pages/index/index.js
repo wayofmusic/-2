@@ -1,9 +1,10 @@
 const { ensureLogin } = require('../../utils/auth')
 
 Page({
-  data: { user: null },
+  data: { user: null, themeClass: 'theme-light' },
   onShow() {
     const app = getApp()
+    if (app.getThemeState) this.setData(app.getThemeState())
     if (app.globalData.user) {
       this.setData({ user: app.globalData.user })
       return

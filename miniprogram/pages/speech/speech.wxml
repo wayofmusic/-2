@@ -1,4 +1,4 @@
-<view class="container">
+<view class="container {{themeClass}}">
   <view class="hero">
     <view class="eyebrow">智能创作</view>
     <view class="title">演说讲稿生成</view>

@@ -1,4 +1,4 @@
-<view class="container home-page">
+<view class="container home-page {{themeClass}}">
   <view class="hero hero-premium">
     <view class="eyebrow">AI 演说教练</view>
     <view class="title">把临场表达，训练成你的优势</view>

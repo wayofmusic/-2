@@ -6,6 +6,8 @@ api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(users.router, prefix="/me", tags=["me"])
+# Backward-compatible alias for early Mini Program packages that called /api/users/*.
+api_router.include_router(users.router, prefix="/users", tags=["users"])
 api_router.include_router(history.router, prefix="/history", tags=["history"])
 api_router.include_router(app_config.router, prefix="/app", tags=["app"])
 api_router.include_router(ai.router, prefix="/ai", tags=["ai"])

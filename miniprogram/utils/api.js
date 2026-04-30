@@ -105,14 +105,14 @@ function fetchMe() {
 }
 
 function updateProfile(payload) {
-  return request('/users/profile', {
+  return request('/me/profile', {
     method: 'PATCH',
     data: payload
   }).then(normalizeUser)
 }
 
 function updatePassword(payload) {
-  return request('/users/password', {
+  return request('/me/password', {
     method: 'PATCH',
     data: payload
   })

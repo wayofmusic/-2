@@ -14,8 +14,8 @@
 
 - `POST /api/mp/auth/login`：微信 code 登录并换取 SpeechPro JWT。
 - `GET /api/auth/me`：获取当前用户。
-- `PATCH /api/users/profile`：绑定/修改昵称、邮箱、手机号。
-- `PATCH /api/users/password`：设置或修改登录密码。
+- `PATCH /api/me/profile`：绑定/修改昵称、邮箱、手机号。
+- `PATCH /api/me/password`：设置或修改登录密码。
 - `POST /api/ai/speech/chat`：讲稿访谈对话。
 - `POST /api/ai/speech/finalize`：整理生成最终讲稿。
 - `POST /api/ai/psychology/chat`：心理疏导对话。

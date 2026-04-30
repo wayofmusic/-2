@@ -13,6 +13,8 @@ from app.models.user import User
 
 WECHAT_MINI_PASSWORD_HASH = "!wechat-mini-program!"
 WECHAT_CODE2SESSION_URL = "https://api.weixin.qq.com/sns/jscode2session"
+WECHAT_MINI_EMAIL_DOMAIN = "wx.speech.xuebage.top"
+LEGACY_WECHAT_EMAIL_DOMAIN = "example.weixin.local"
 
 
 @dataclass(frozen=True)
@@ -65,9 +67,19 @@ def exchange_code_for_session(code: str) -> WechatSession:
     return WechatSession(openid=openid, session_key=session_key, unionid=data.get("unionid"))
 
 
+def _email_for_openid(openid: str) -> str:
+    return f"wx_{openid}@{WECHAT_MINI_EMAIL_DOMAIN}"
+
+
+def _repair_legacy_wechat_email(user: User) -> None:
+    if user.wechat_openid and user.email.endswith(f"@{LEGACY_WECHAT_EMAIL_DOMAIN}"):
+        user.email = _email_for_openid(user.wechat_openid)
+
+
 def get_or_create_wechat_user(db: Session, wechat_session: WechatSession) -> User:
     user = db.scalar(select(User).where(User.wechat_openid == wechat_session.openid))
     if user:
+        _repair_legacy_wechat_email(user)
         user.wechat_session_key = wechat_session.session_key
         if wechat_session.unionid:
             user.wechat_unionid = wechat_session.unionid
@@ -76,7 +88,7 @@ def get_or_create_wechat_user(db: Session, wechat_session: WechatSession) -> Use
         return user
 
     user = User(
-        email=f"wx_{wechat_session.openid}@example.weixin.local",
+        email=_email_for_openid(wechat_session.openid),
         password_hash=WECHAT_MINI_PASSWORD_HASH,
         display_name="微信用户",
         wechat_openid=wechat_session.openid,

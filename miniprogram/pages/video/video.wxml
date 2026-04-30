@@ -32,6 +32,8 @@
       <view class="card-title">测评报告</view>
       <button class="mini-btn" bindtap="copyReport">复制</button>
     </view>
-    <view class="result">{{report}}</view>
+    <view class="report-body">
+      <rich-text nodes="{{reportHtml}}"></rich-text>
+    </view>
   </view>
 </view>

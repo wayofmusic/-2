@@ -2,6 +2,7 @@
   "pages": [
     "pages/index/index",
     "pages/speech/speech",
+    "pages/video/video",
     "pages/psychology/psychology",
     "pages/me/me",
     "pages/login/login"
@@ -10,7 +11,7 @@
     "navigationBarTitleText": "演说大师",
     "navigationBarBackgroundColor": "#15120b",
     "navigationBarTextStyle": "white",
-    "backgroundColor": "#f7f2e8"
+    "backgroundColor": "#f5efe3"
   },
   "tabBar": {
     "color": "#8a8172",
@@ -18,22 +19,11 @@
     "backgroundColor": "#fffaf0",
     "borderStyle": "white",
     "list": [
-      {
-        "pagePath": "pages/index/index",
-        "text": "首页"
-      },
-      {
-        "pagePath": "pages/speech/speech",
-        "text": "讲稿"
-      },
-      {
-        "pagePath": "pages/psychology/psychology",
-        "text": "疏导"
-      },
-      {
-        "pagePath": "pages/me/me",
-        "text": "我的"
-      }
+      { "pagePath": "pages/index/index", "text": "首页" },
+      { "pagePath": "pages/speech/speech", "text": "讲稿" },
+      { "pagePath": "pages/video/video", "text": "测评" },
+      { "pagePath": "pages/psychology/psychology", "text": "疏导" },
+      { "pagePath": "pages/me/me", "text": "我的" }
     ]
   },
   "sitemapLocation": "sitemap.json"

@@ -51,6 +51,9 @@ def _ensure_user_wechat_columns() -> None:
         statements.append("CREATE INDEX IF NOT EXISTS ix_users_wechat_unionid ON users (wechat_unionid)")
     if 'wechat_session_key' not in columns:
         statements.append("ALTER TABLE users ADD COLUMN wechat_session_key VARCHAR(255)")
+    if 'phone' not in columns:
+        statements.append("ALTER TABLE users ADD COLUMN phone VARCHAR(30)")
+        statements.append("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone ON users (phone)")
     if not statements:
         return
     with engine.begin() as conn:

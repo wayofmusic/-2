@@ -1,0 +1,37 @@
+<view class="container">
+  <view class="hero video-hero">
+    <view class="eyebrow">表达测评</view>
+    <view class="title">上传一段演讲，让 AI 做教练复盘</view>
+    <view class="subtitle">支持视频和音频，重点分析内容、台风、语音、停顿和感染力。</view>
+  </view>
+
+  <view wx:if="{{user}}" class="card points-card">
+    <view class="card-title">本次消耗：{{user.tier === 'vip' ? 100 : 200}} 积分</view>
+    <view class="card-desc">当前积分：{{user.points}} · {{user.tier === 'vip' ? 'VIP 半价测评' : '普通用户'}}</view>
+  </view>
+
+  <view class="card upload-card">
+    <view class="card-title">选择素材</view>
+    <view class="card-desc">建议先上传 1-3 分钟练习片段，反馈会更聚焦。</view>
+    <view class="upload-actions">
+      <button class="secondary-btn" bindtap="chooseVideo">选择视频</button>
+      <button class="secondary-btn" bindtap="chooseAudio">选择音频</button>
+    </view>
+    <view wx:if="{{file}}" class="file-box">
+      <view>
+        <view class="file-name">{{file.name}}</view>
+        <view class="file-meta">{{file.type === 'video' ? '视频' : '音频'}} · {{file.sizeText}} MB</view>
+      </view>
+      <button class="mini-btn" bindtap="clearFile">移除</button>
+    </view>
+    <button class="primary-btn" loading="{{loading}}" bindtap="startAnalyze">开始深度测评</button>
+  </view>
+
+  <view wx:if="{{report}}" class="card report-card">
+    <view class="report-head">
+      <view class="card-title">测评报告</view>
+      <button class="mini-btn" bindtap="copyReport">复制</button>
+    </view>
+    <view class="result">{{report}}</view>
+  </view>
+</view>

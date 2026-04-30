@@ -1,0 +1,9 @@
+.video-hero { background: linear-gradient(135deg, #17120c 0%, #533b12 52%, #c3921c 100%); }
+.points-card { border-left: 8rpx solid #b8860b; }
+.upload-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 18rpx; }
+.upload-actions .secondary-btn { margin-top: 24rpx; }
+.file-box { margin-top: 24rpx; padding: 24rpx; border-radius: 24rpx; background: #fffdf7; border: 1rpx dashed rgba(184,134,11,.34); display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.file-name { font-size: 30rpx; font-weight: 800; color: #2b2115; max-width: 430rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-meta { margin-top: 8rpx; color: #8a8172; font-size: 24rpx; }
+.mini-btn { margin: 0; padding: 0 22rpx; height: 58rpx; line-height: 58rpx; border-radius: 999rpx; background: rgba(184,134,11,.12); color: #7a5609; font-size: 24rpx; }
+.report-head { display: flex; align-items: center; justify-content: space-between; }

@@ -1,48 +1,99 @@
 const { ensureLogin, logout } = require('../../utils/auth')
-const { fetchMe } = require('../../utils/api')
+const { fetchMe, updateProfile, updatePassword } = require('../../utils/api')
 
 Page({
   data: {
     user: null,
-    refreshing: false
+    refreshing: false,
+    savingProfile: false,
+    savingPassword: false,
+    profileForm: { display_name: '', email: '', phone: '' },
+    passwordForm: { current_password: '', new_password: '' }
   },
 
   onShow() {
     const app = getApp()
-    if (app.globalData.user) {
-      this.setData({ user: app.globalData.user })
-    } else {
-      ensureLogin()
-        .then(({ user }) => this.setData({ user }))
-        .catch(() => this.setData({ user: null }))
-    }
+    if (app.globalData.user) this.applyUser(app.globalData.user)
+    else ensureLogin().then(({ user }) => this.applyUser(user)).catch(() => this.setData({ user: null }))
+  },
+
+  applyUser(user) {
+    const visibleEmail = user && !user.isSyntheticEmail ? user.email : ''
+    this.setData({
+      user,
+      avatarText: user && user.displayName ? user.displayName.slice(0, 1) : '演',
+      profileForm: {
+        display_name: user && user.displayName !== '微信用户' ? user.displayName : '',
+        email: visibleEmail,
+        phone: user ? (user.phone || '') : ''
+      }
+    })
   },
 
   refreshUser() {
     this.setData({ refreshing: true })
-    fetchMe()
-      .then((user) => {
-        getApp().globalData.user = user
-        this.setData({ user })
-        wx.showToast({ title: '已刷新', icon: 'success' })
-      })
-      .catch((err) => wx.showModal({ title: '刷新失败', content: err.message || '请稍后重试', showCancel: false }))
+    fetchMe().then((user) => {
+      getApp().globalData.user = user
+      this.applyUser(user)
+      wx.showToast({ title: '已刷新', icon: 'success' })
+    }).catch((err) => wx.showModal({ title: '刷新失败', content: err.message || '请稍后重试', showCancel: false }))
       .finally(() => this.setData({ refreshing: false }))
   },
 
-  goLogin() {
-    wx.navigateTo({ url: '/pages/login/login' })
+  onProfileInput(e) {
+    const field = e.currentTarget.dataset.field
+    this.setData({ [`profileForm.${field}`]: e.detail.value })
   },
+
+  saveProfile() {
+    const form = this.data.profileForm
+    const payload = {}
+    if (form.display_name) payload.display_name = form.display_name.trim()
+    if (form.email) payload.email = form.email.trim()
+    if (form.phone) payload.phone = form.phone.trim()
+    if (!payload.display_name && !payload.email && !payload.phone) {
+      wx.showToast({ title: '请先填写资料', icon: 'none' })
+      return
+    }
+    this.setData({ savingProfile: true })
+    updateProfile(payload).then((user) => {
+      getApp().globalData.user = user
+      this.applyUser(user)
+      wx.showToast({ title: '资料已保存', icon: 'success' })
+    }).catch((err) => wx.showModal({ title: '保存失败', content: err.message || '请稍后重试', showCancel: false }))
+      .finally(() => this.setData({ savingProfile: false }))
+  },
+
+  onPasswordInput(e) {
+    const field = e.currentTarget.dataset.field
+    this.setData({ [`passwordForm.${field}`]: e.detail.value })
+  },
+
+  savePassword() {
+    const form = this.data.passwordForm
+    if (!form.new_password || form.new_password.length < 8) {
+      wx.showToast({ title: '新密码至少 8 位', icon: 'none' })
+      return
+    }
+    const payload = { new_password: form.new_password }
+    if (form.current_password) payload.current_password = form.current_password
+    this.setData({ savingPassword: true })
+    updatePassword(payload).then(() => {
+      this.setData({ passwordForm: { current_password: '', new_password: '' } })
+      wx.showToast({ title: '密码已设置', icon: 'success' })
+    }).catch((err) => wx.showModal({ title: '设置失败', content: err.message || '微信首次设置密码无需旧密码；普通账号需要填写旧密码。', showCancel: false }))
+      .finally(() => this.setData({ savingPassword: false }))
+  },
+
+  goLogin() { wx.navigateTo({ url: '/pages/login/login' }) },
 
   handleLogout() {
     wx.showModal({
       title: '退出登录',
-      content: '确定要退出当前微信账号吗？',
+      content: '确定要退出当前账号吗？',
       success: (res) => {
         if (res.confirm) {
-          logout()
-          this.setData({ user: null })
-          wx.showToast({ title: '已退出', icon: 'success' })
+          logout(); this.setData({ user: null }); wx.showToast({ title: '已退出', icon: 'success' })
         }
       }
     })

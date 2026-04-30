@@ -1,36 +1,52 @@
-<view class="container">
-  <view class="hero">
+<view class="container home-page">
+  <view class="hero hero-premium">
     <view class="eyebrow">AI 演说教练</view>
-    <view class="title">让每一次表达，都更有力量</view>
-    <view class="subtitle">演说大师为你提供讲稿访谈、正式讲稿生成、心理疏导与演讲训练支持。</view>
-  </view>
-
-  <view wx:if="{{user}}" class="card profile-card">
-    <view class="card-title">{{user.displayName || '微信用户'}}</view>
-    <view class="card-desc">积分：{{user.points}} · 身份：{{user.tier === 'vip' ? 'VIP会员' : '普通用户'}}</view>
-  </view>
-
-  <view wx:else class="card">
-    <view class="card-title">请先登录</view>
-    <view class="card-desc">登录后即可使用 AI 能力，并同步您的积分与会员状态。</view>
-    <button class="primary-btn" bindtap="goLogin">微信登录</button>
-  </view>
-
-  <view class="grid action-grid">
-    <view class="card action-card" bindtap="goSpeech">
-      <view class="action-icon">✍️</view>
-      <view class="card-title">讲稿生成</view>
-      <view class="card-desc">通过访谈梳理主题，生成正式演讲稿。</view>
-    </view>
-    <view class="card action-card" bindtap="goPsychology">
-      <view class="action-icon">🌱</view>
-      <view class="card-title">心理疏导</view>
-      <view class="card-desc">缓解上台紧张，建立表达自信。</view>
+    <view class="title">把临场表达，训练成你的优势</view>
+    <view class="subtitle">讲稿生成、视频测评、心理疏导，一站式提升演讲与上台表现。</view>
+    <view wx:if="{{user}}" class="hero-metrics">
+      <view><text>{{user.points}}</text><text>可用积分</text></view>
+      <view><text>{{user.tier === 'vip' ? 'VIP' : '普通'}}</text><text>当前身份</text></view>
     </view>
   </view>
 
-  <view class="card">
-    <view class="card-title">视频/音频分析</view>
-    <view class="card-desc">第一版小程序先上线登录、讲稿生成和心理疏导；视频/音频分析会在下一阶段接入上传和对象存储。</view>
+  <view wx:if="{{!user}}" class="card login-card">
+    <view>
+      <view class="card-title">登录后开始训练</view>
+      <view class="card-desc">同步积分、会员与历史记录。</view>
+    </view>
+    <button class="primary-btn compact" bindtap="goLogin">微信登录</button>
+  </view>
+
+  <view class="section-title">核心功能</view>
+  <view class="feature-list">
+    <view class="feature-card gold" bindtap="goSpeech">
+      <view class="feature-icon">✍️</view>
+      <view class="feature-main">
+        <view class="feature-title">讲稿生成</view>
+        <view class="feature-desc">AI 访谈追问，整理成正式讲稿。</view>
+      </view>
+      <view class="arrow">›</view>
+    </view>
+    <view class="feature-card" bindtap="goVideo">
+      <view class="feature-icon">🎬</view>
+      <view class="feature-main">
+        <view class="feature-title">视频/音频测评</view>
+        <view class="feature-desc">上传演讲素材，分析内容、台风、语音表现。</view>
+      </view>
+      <view class="arrow">›</view>
+    </view>
+    <view class="feature-card" bindtap="goPsychology">
+      <view class="feature-icon">🌱</view>
+      <view class="feature-main">
+        <view class="feature-title">心理疏导</view>
+        <view class="feature-desc">缓解上台紧张，建立表达自信。</view>
+      </view>
+      <view class="arrow">›</view>
+    </view>
+  </view>
+
+  <view class="card coach-note">
+    <view class="card-title">训练建议</view>
+    <view class="card-desc">先用“讲稿生成”确定内容，再上传一段 1-3 分钟试讲视频做测评，最后用“心理疏导”处理紧张点。</view>
   </view>
 </view>

@@ -13,6 +13,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(30), unique=True, index=True, nullable=True)
     wechat_openid: Mapped[str | None] = mapped_column(String(120), unique=True, index=True, nullable=True)
     wechat_unionid: Mapped[str | None] = mapped_column(String(120), index=True, nullable=True)
     wechat_session_key: Mapped[str | None] = mapped_column(String(255), nullable=True)

@@ -1,16 +1,21 @@
-.profile-card {
-  border-left: 8rpx solid #b8860b;
-}
-
-.action-grid {
-  margin-top: 0;
-}
-
-.action-card {
-  min-height: 210rpx;
-}
-
-.action-icon {
-  font-size: 52rpx;
-  margin-bottom: 16rpx;
-}
+ .home-page { padding-bottom: 80rpx; }
+.hero-premium { position: relative; overflow: hidden; }
+.hero-premium::after { content: ''; position: absolute; right: -80rpx; top: -80rpx; width: 240rpx; height: 240rpx; border-radius: 50%; background: rgba(255,255,255,.12); }
+.hero-metrics { margin-top: 32rpx; display: flex; gap: 18rpx; }
+.hero-metrics view { flex: 1; padding: 20rpx; border-radius: 24rpx; background: rgba(255,255,255,.13); display: flex; flex-direction: column; }
+.hero-metrics text:first-child { font-size: 36rpx; font-weight: 800; color: #fff; }
+.hero-metrics text:last-child { margin-top: 6rpx; font-size: 22rpx; color: rgba(255,250,240,.78); }
+.login-card { display: flex; align-items: center; justify-content: space-between; gap: 24rpx; }
+.compact { width: 220rpx; margin-top: 0; }
+.section-title { margin: 36rpx 8rpx 18rpx; font-size: 30rpx; color: #2b2115; font-weight: 800; }
+.feature-list { display: flex; flex-direction: column; gap: 20rpx; }
+.feature-card { display: flex; align-items: center; gap: 22rpx; padding: 30rpx; border-radius: 32rpx; background: #fffaf0; border: 1rpx solid rgba(184,134,11,.12); box-shadow: 0 12rpx 34rpx rgba(55,38,15,.07); }
+.feature-card.gold { background: linear-gradient(135deg, #fff7df 0%, #fffaf0 100%); border-color: rgba(184,134,11,.28); }
+.feature-icon { width: 76rpx; height: 76rpx; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; background: rgba(184,134,11,.12); font-size: 40rpx; }
+.feature-main { flex: 1; }
+.feature-title { font-size: 32rpx; color: #251c12; font-weight: 800; }
+.feature-desc { margin-top: 8rpx; color: #766b5a; font-size: 25rpx; line-height: 1.45; }
+.arrow { font-size: 48rpx; color: #b8860b; }
+.coach-note { background: #21190f; }
+.coach-note .card-title { color: #fffaf0; }
+.coach-note .card-desc { color: rgba(255,250,240,.76); }

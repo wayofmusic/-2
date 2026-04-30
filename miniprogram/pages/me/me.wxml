@@ -1,19 +1,49 @@
 <view class="container">
-  <view class="hero">
+  <view class="hero profile-hero">
     <view class="eyebrow">账户中心</view>
     <view class="title">我的演说大师</view>
-    <view class="subtitle">查看积分、会员状态和当前登录信息。</view>
+    <view class="subtitle">完善昵称、邮箱和密码，让微信账号也能在网页端继续使用。</view>
   </view>
 
-  <view wx:if="{{user}}" class="card">
-    <view class="card-title">{{user.displayName || '微信用户'}}</view>
-    <view class="card-desc">{{user.email}}</view>
-    <view class="info-list">
-      <view class="info-item"><text>当前积分</text><text>{{user.points}}</text></view>
-      <view class="info-item"><text>累计消耗</text><text>{{user.credits}}</text></view>
-      <view class="info-item"><text>会员状态</text><text>{{user.tier === 'vip' ? 'VIP会员' : '普通用户'}}</text></view>
-      <view class="info-item"><text>签到次数</text><text>{{user.checkInCount}}</text></view>
+  <view wx:if="{{user}}">
+    <view class="card identity-card">
+      <view class="avatar">{{avatarText}}</view>
+      <view class="identity-main">
+        <view class="card-title">{{user.displayName || '微信用户'}}</view>
+        <view class="card-desc">{{user.isSyntheticEmail ? '未绑定邮箱' : user.email}}</view>
+        <view wx:if="{{user.phone}}" class="card-desc">手机号：{{user.phone}}</view>
+      </view>
     </view>
+
+    <view class="stats-grid">
+      <view class="stat"><text>{{user.points}}</text><text>当前积分</text></view>
+      <view class="stat"><text>{{user.credits}}</text><text>累计消耗</text></view>
+      <view class="stat"><text>{{user.tier === 'vip' ? 'VIP' : '普通'}}</text><text>会员状态</text></view>
+      <view class="stat"><text>{{user.checkInCount}}</text><text>签到次数</text></view>
+    </view>
+
+    <view class="card form-card">
+      <view class="card-title">完善资料</view>
+      <view class="card-desc">微信登录不会自动给出真实邮箱；建议绑定邮箱并设置密码，后续网页端也可登录。</view>
+      <view class="field-label">昵称</view>
+      <input class="input" placeholder="请输入你的显示昵称" value="{{profileForm.display_name}}" data-field="display_name" bindinput="onProfileInput" />
+      <view class="field-label">邮箱</view>
+      <input class="input" placeholder="例如 name@example.com" type="text" value="{{profileForm.email}}" data-field="email" bindinput="onProfileInput" />
+      <view class="field-label">手机号（可选）</view>
+      <input class="input" placeholder="用于后续联系/账号找回" type="number" value="{{profileForm.phone}}" data-field="phone" bindinput="onProfileInput" />
+      <button class="primary-btn" loading="{{savingProfile}}" bindtap="saveProfile">保存资料</button>
+    </view>
+
+    <view class="card form-card">
+      <view class="card-title">设置登录密码</view>
+      <view class="card-desc">微信首次设置密码可不填旧密码；以后修改密码需要填写当前密码。</view>
+      <view class="field-label">当前密码</view>
+      <input class="input" password placeholder="微信首次设置可留空" value="{{passwordForm.current_password}}" data-field="current_password" bindinput="onPasswordInput" />
+      <view class="field-label">新密码</view>
+      <input class="input" password placeholder="至少 8 位" value="{{passwordForm.new_password}}" data-field="new_password" bindinput="onPasswordInput" />
+      <button class="secondary-btn" loading="{{savingPassword}}" bindtap="savePassword">保存密码</button>
+    </view>
+
     <button class="secondary-btn" loading="{{refreshing}}" bindtap="refreshUser">刷新资料</button>
     <button class="secondary-btn danger" bindtap="handleLogout">退出登录</button>
   </view>

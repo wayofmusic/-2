@@ -1,0 +1,15 @@
+{
+  "appid": "wx10069fe6f9db890a",
+  "projectname": "speechpro-miniprogram",
+  "miniprogramRoot": "./",
+  "compileType": "miniprogram",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true
+  },
+  "libVersion": "latest",
+  "condition": {}
+}

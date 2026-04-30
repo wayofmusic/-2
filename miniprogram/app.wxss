@@ -1,0 +1,149 @@
+page {
+  min-height: 100%;
+  background: #f7f2e8;
+  color: #27211a;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+}
+
+.container {
+  min-height: 100vh;
+  padding: 36rpx 32rpx 56rpx;
+  box-sizing: border-box;
+}
+
+.hero {
+  padding: 44rpx 36rpx;
+  border-radius: 36rpx;
+  background: linear-gradient(135deg, #21190f 0%, #5a3f12 55%, #b8860b 100%);
+  color: #fffaf0;
+  box-shadow: 0 18rpx 50rpx rgba(62, 43, 13, 0.22);
+}
+
+.eyebrow {
+  font-size: 22rpx;
+  letter-spacing: 4rpx;
+  color: #f4d58d;
+  font-weight: 700;
+}
+
+.title {
+  margin-top: 18rpx;
+  font-size: 48rpx;
+  line-height: 1.16;
+  font-weight: 700;
+}
+
+.subtitle {
+  margin-top: 18rpx;
+  color: rgba(255, 250, 240, 0.82);
+  font-size: 28rpx;
+  line-height: 1.65;
+}
+
+.card {
+  margin-top: 28rpx;
+  padding: 32rpx;
+  border-radius: 28rpx;
+  background: #fffaf0;
+  box-shadow: 0 12rpx 38rpx rgba(55, 38, 15, 0.08);
+  border: 1rpx solid rgba(184, 134, 11, 0.12);
+}
+
+.card-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #251c12;
+}
+
+.card-desc {
+  margin-top: 12rpx;
+  color: #766b5a;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+
+.primary-btn, .secondary-btn {
+  margin-top: 28rpx;
+  border-radius: 999rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.primary-btn {
+  background: #b8860b;
+  color: #fff;
+}
+
+.secondary-btn {
+  background: rgba(184, 134, 11, 0.12);
+  color: #7a5609;
+}
+
+.input, .textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  background: #fffdf7;
+  border: 1rpx solid rgba(97, 74, 33, 0.16);
+  padding: 24rpx;
+  font-size: 28rpx;
+  color: #27211a;
+}
+
+.textarea {
+  min-height: 220rpx;
+  line-height: 1.6;
+}
+
+.result {
+  margin-top: 24rpx;
+  padding: 28rpx;
+  border-radius: 24rpx;
+  background: #fffdf7;
+  color: #2b2419;
+  font-size: 28rpx;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  border-left: 8rpx solid #b8860b;
+}
+
+.row {
+  display: flex;
+  gap: 20rpx;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20rpx;
+}
+
+.muted {
+  color: #8a8172;
+}
+
+.message-list {
+  max-height: 760rpx;
+}
+
+.message {
+  margin-top: 20rpx;
+  padding: 24rpx;
+  border-radius: 24rpx;
+  font-size: 28rpx;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.message.user {
+  background: rgba(184, 134, 11, 0.14);
+  color: #3f2d0c;
+}
+
+.message.assistant {
+  background: #fffaf0;
+  border: 1rpx solid rgba(184, 134, 11, 0.14);
+  color: #2b2419;
+}

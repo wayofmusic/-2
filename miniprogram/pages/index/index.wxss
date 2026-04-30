@@ -1,0 +1,16 @@
+.profile-card {
+  border-left: 8rpx solid #b8860b;
+}
+
+.action-grid {
+  margin-top: 0;
+}
+
+.action-card {
+  min-height: 210rpx;
+}
+
+.action-icon {
+  font-size: 52rpx;
+  margin-bottom: 16rpx;
+}

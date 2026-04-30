@@ -1,0 +1,36 @@
+<view class="container">
+  <view class="hero">
+    <view class="eyebrow">AI 演说教练</view>
+    <view class="title">让每一次表达，都更有力量</view>
+    <view class="subtitle">演说大师为你提供讲稿访谈、正式讲稿生成、心理疏导与演讲训练支持。</view>
+  </view>
+
+  <view wx:if="{{user}}" class="card profile-card">
+    <view class="card-title">{{user.displayName || '微信用户'}}</view>
+    <view class="card-desc">积分：{{user.points}} · 身份：{{user.tier === 'vip' ? 'VIP会员' : '普通用户'}}</view>
+  </view>
+
+  <view wx:else class="card">
+    <view class="card-title">请先登录</view>
+    <view class="card-desc">登录后即可使用 AI 能力，并同步您的积分与会员状态。</view>
+    <button class="primary-btn" bindtap="goLogin">微信登录</button>
+  </view>
+
+  <view class="grid action-grid">
+    <view class="card action-card" bindtap="goSpeech">
+      <view class="action-icon">✍️</view>
+      <view class="card-title">讲稿生成</view>
+      <view class="card-desc">通过访谈梳理主题，生成正式演讲稿。</view>
+    </view>
+    <view class="card action-card" bindtap="goPsychology">
+      <view class="action-icon">🌱</view>
+      <view class="card-title">心理疏导</view>
+      <view class="card-desc">缓解上台紧张，建立表达自信。</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">视频/音频分析</view>
+    <view class="card-desc">第一版小程序先上线登录、讲稿生成和心理疏导；视频/音频分析会在下一阶段接入上传和对象存储。</view>
+  </view>
+</view>

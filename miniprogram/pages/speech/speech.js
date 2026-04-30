@@ -1,0 +1,71 @@
+const { ensureLogin } = require('../../utils/auth')
+const { speechChat, speechFinalize } = require('../../utils/api')
+
+const INTERVIEW_PROMPT = '您是一位世界级的顶尖演讲教练与撰稿人。请通过对话引导用户，挖掘演讲主题、受众、目标、核心故事和预期时长。每次只问1-2个关键问题，回答要专业、温暖、简洁。'
+
+Page({
+  data: {
+    input: '',
+    chatLoading: false,
+    finalLoading: false,
+    generatedScript: '',
+    messages: [
+      {
+        role: 'assistant',
+        text: '您好，我是您的专属演说教练。请先告诉我：这次演讲的主题是什么？听众是谁？你希望他们听完后产生什么行动？'
+      }
+    ]
+  },
+
+  onShow() {
+    ensureLogin().catch(() => {
+      wx.navigateTo({ url: '/pages/login/login' })
+    })
+  },
+
+  handleInput(e) {
+    this.setData({ input: e.detail.value })
+  },
+
+  sendMessage() {
+    const userMsg = (this.data.input || '').trim()
+    if (!userMsg || this.data.chatLoading) return
+
+    const nextMessages = this.data.messages.concat([{ role: 'user', text: userMsg }])
+    this.setData({ input: '', messages: nextMessages, chatLoading: true })
+
+    speechChat(
+      INTERVIEW_PROMPT,
+      this.data.messages.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.text })),
+      userMsg
+    )
+      .then((res) => {
+        this.setData({
+          messages: nextMessages.concat([{ role: 'assistant', text: res.text || '我已经收到，请继续补充。' }])
+        })
+      })
+      .catch((err) => {
+        wx.showModal({ title: '发送失败', content: err.message || '请稍后重试', showCancel: false })
+      })
+      .finally(() => this.setData({ chatLoading: false }))
+  },
+
+  generateFinal() {
+    if (this.data.messages.length < 3 || this.data.finalLoading) return
+    const chatHistory = this.data.messages.map((m) => `${m.role === 'user' ? '用户' : '教练'}：${m.text}`).join('\n')
+    const prompt = `请基于以下演说教练与用户的对话，整理生成一篇正式中文演讲稿。要求：\n1. 有抓人的开场。\n2. 正文有清晰小标题和逻辑结构。\n3. 语言自然、有力量。\n4. 结尾包含行动呼吁。\n\n对话记录：\n${chatHistory}`
+
+    this.setData({ finalLoading: true })
+    speechFinalize(prompt)
+      .then((res) => {
+        this.setData({ generatedScript: res.text || '' })
+        wx.showToast({ title: '已生成', icon: 'success' })
+      })
+      .catch((err) => wx.showModal({ title: '生成失败', content: err.message || '请稍后重试', showCancel: false }))
+      .finally(() => this.setData({ finalLoading: false }))
+  },
+
+  copyScript() {
+    wx.setClipboardData({ data: this.data.generatedScript || '' })
+  }
+})

@@ -1,0 +1,14 @@
+<view class="container login-page">
+  <view class="hero">
+    <view class="eyebrow">SPEECHPRO</view>
+    <view class="title">欢迎来到演说大师</view>
+    <view class="subtitle">用微信登录后，即可同步使用讲稿生成、心理疏导、积分与会员能力。</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">一键进入</view>
+    <view class="card-desc">我们会通过微信小程序登录创建或识别您的演说大师账号。</view>
+    <button class="primary-btn" loading="{{loading}}" bindtap="handleLogin">微信登录</button>
+    <view class="tip">登录代表您同意演说大师用户协议与隐私政策。</view>
+  </view>
+</view>

@@ -1,0 +1,26 @@
+<view class="container">
+  <view class="hero">
+    <view class="eyebrow">账户中心</view>
+    <view class="title">我的演说大师</view>
+    <view class="subtitle">查看积分、会员状态和当前登录信息。</view>
+  </view>
+
+  <view wx:if="{{user}}" class="card">
+    <view class="card-title">{{user.displayName || '微信用户'}}</view>
+    <view class="card-desc">{{user.email}}</view>
+    <view class="info-list">
+      <view class="info-item"><text>当前积分</text><text>{{user.points}}</text></view>
+      <view class="info-item"><text>累计消耗</text><text>{{user.credits}}</text></view>
+      <view class="info-item"><text>会员状态</text><text>{{user.tier === 'vip' ? 'VIP会员' : '普通用户'}}</text></view>
+      <view class="info-item"><text>签到次数</text><text>{{user.checkInCount}}</text></view>
+    </view>
+    <button class="secondary-btn" loading="{{refreshing}}" bindtap="refreshUser">刷新资料</button>
+    <button class="secondary-btn danger" bindtap="handleLogout">退出登录</button>
+  </view>
+
+  <view wx:else class="card">
+    <view class="card-title">尚未登录</view>
+    <view class="card-desc">登录后可以同步积分、会员和历史数据。</view>
+    <button class="primary-btn" bindtap="goLogin">微信登录</button>
+  </view>
+</view>

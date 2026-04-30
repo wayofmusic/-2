@@ -1,0 +1,29 @@
+<view class="container">
+  <view class="hero">
+    <view class="eyebrow">智能创作</view>
+    <view class="title">演说讲稿生成</view>
+    <view class="subtitle">先和演说教练聊清楚主题、场景、受众和目标，再一键整理成正式讲稿。</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">深度访谈</view>
+    <view class="card-desc">可以直接告诉我：演讲主题、预计时长、听众是谁、你希望他们听完后做什么。</view>
+    <scroll-view class="message-list" scroll-y="true" scroll-into-view="bottom-anchor">
+      <view wx:for="{{messages}}" wx:key="index" class="message {{item.role === 'user' ? 'user' : 'assistant'}}">
+        <view class="message-label">{{item.role === 'user' ? '我' : '演说教练'}}</view>
+        <view>{{item.text}}</view>
+      </view>
+      <view id="bottom-anchor"></view>
+    </scroll-view>
+
+    <textarea class="textarea" placeholder="输入你的想法，例如：我要做一场面向团队的年度动员演讲..." value="{{input}}" bindinput="handleInput" maxlength="2000" />
+    <button class="primary-btn" loading="{{chatLoading}}" disabled="{{!input || chatLoading}}" bindtap="sendMessage">发送给教练</button>
+    <button class="secondary-btn" loading="{{finalLoading}}" disabled="{{messages.length < 3 || finalLoading}}" bindtap="generateFinal">整理生成正式讲稿</button>
+  </view>
+
+  <view wx:if="{{generatedScript}}" class="card">
+    <view class="card-title">正式讲稿</view>
+    <view class="result">{{generatedScript}}</view>
+    <button class="secondary-btn" bindtap="copyScript">复制讲稿</button>
+  </view>
+</view>

@@ -1,0 +1,23 @@
+<view class="container">
+  <view class="hero">
+    <view class="eyebrow">自信实验室</view>
+    <view class="title">心理疏导</view>
+    <view class="subtitle">把上台前的紧张、恐惧和担心说出来，演说大师会陪你拆解压力，重建表达自信。</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">专属心理教练</view>
+    <view class="card-desc">你可以描述即将到来的演讲、最担心的场景，或者身体上的紧张反应。</view>
+
+    <scroll-view class="message-list" scroll-y="true" scroll-into-view="bottom-anchor">
+      <view wx:for="{{messages}}" wx:key="index" class="message {{item.role === 'user' ? 'user' : 'assistant'}}">
+        <view class="message-label">{{item.role === 'user' ? '我' : '心理教练'}}</view>
+        <view>{{item.text}}</view>
+      </view>
+      <view id="bottom-anchor"></view>
+    </scroll-view>
+
+    <textarea class="textarea" placeholder="例如：我一想到上台就心跳很快，怕忘词..." value="{{input}}" bindinput="handleInput" maxlength="2000" />
+    <button class="primary-btn" loading="{{loading}}" disabled="{{!input || loading}}" bindtap="sendMessage">发送</button>
+  </view>
+</view>

@@ -13,3 +13,4 @@ __pycache__/
 .pytest_cache/
 backend/.pytest_cache/
 backend/*.db
+miniprogram/project.private.config.json

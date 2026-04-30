@@ -1,0 +1,7 @@
+.login-page .tip {
+  margin-top: 22rpx;
+  color: #8a8172;
+  font-size: 24rpx;
+  line-height: 1.5;
+  text-align: center;
+}

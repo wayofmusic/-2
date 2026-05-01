@@ -31,6 +31,7 @@ Page({
   onShow() {
     const app = getApp()
     if (app.getThemeState) this.setData(app.getThemeState())
+    if (!this.data.loading) this.setData({ file: null, report: '', reportBlocks: [] })
     if (app.globalData.user) {
       this.setData({ user: app.globalData.user })
       this.loadHistory()

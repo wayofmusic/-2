@@ -1,6 +1,9 @@
 <view class="container {{themeClass}}">
   <view class="hero video-hero">
-    <view class="eyebrow">表达测评</view>
+    <view class="hero-top">
+      <view class="eyebrow">表达测评</view>
+      <button class="mini-btn hero-history-btn" loading="{{historyLoading}}" bindtap="showHistory">历史报告</button>
+    </view>
     <view class="title">上传一段演讲，让专家做教练复盘</view>
     <view class="subtitle">支持视频和音频，重点分析内容、台风、语音、停顿和感染力。</view>
   </view>
@@ -8,16 +11,6 @@
   <view wx:if="{{user}}" class="card points-card">
     <view class="card-title">本次消耗：{{user.tier === 'vip' ? 100 : 200}} 积分</view>
     <view class="card-desc">当前积分：{{user.points}} · {{user.tier === 'vip' ? 'VIP 半价测评' : '普通用户'}}</view>
-  </view>
-
-  <view class="card history-card">
-    <view class="history-head">
-      <view>
-        <view class="card-title">历史测评</view>
-        <view class="card-desc">查看之前的视频/音频表达测评报告。</view>
-      </view>
-      <button class="mini-btn" loading="{{historyLoading}}" bindtap="showHistory">查看</button>
-    </view>
   </view>
 
   <view class="card upload-card">

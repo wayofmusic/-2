@@ -7,6 +7,7 @@
       <view><text>{{user.points}}</text><text>可用积分</text></view>
       <view><text>{{user.tier === 'vip' ? 'VIP' : '普通'}}</text><text>当前身份</text></view>
     </view>
+    <button wx:if="{{user}}" class="hero-checkin-btn" loading="{{checkingIn}}" disabled="{{checkedInToday || checkingIn}}" bindtap="dailyCheckIn">{{checkInText}}</button>
   </view>
 
   <view wx:if="{{!user}}" class="card login-card">
@@ -43,10 +44,5 @@
       </view>
       <view class="arrow">›</view>
     </view>
-  </view>
-
-  <view class="card coach-note">
-    <view class="card-title">训练建议</view>
-    <view class="card-desc">先用“讲稿生成”确定内容，再上传一段 1-3 分钟试讲视频做测评，最后用“心理疏导”处理紧张点。</view>
   </view>
 </view>

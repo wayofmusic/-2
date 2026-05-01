@@ -47,6 +47,7 @@ Page({
   onShow() {
     const app = getApp()
     if (app.getThemeState) this.setData(app.getThemeState())
+    if (!this.data.chatLoading && !this.data.finalLoading) this.newSession()
     ensureLogin().then(() => this.loadHistory()).catch(() => {
       wx.navigateTo({ url: '/pages/login/login' })
     })

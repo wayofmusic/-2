@@ -83,6 +83,19 @@ page {
   font-weight: 700;
 }
 
+.hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.hero-history-btn {
+  background: rgba(255, 250, 240, 0.16);
+  color: #fffaf0;
+  border: 1rpx solid rgba(255, 250, 240, 0.22);
+}
+
 .compact-btn {
   margin-top: 20rpx;
   height: 68rpx;

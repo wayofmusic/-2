@@ -1,14 +1,11 @@
 const { ensureLogin, logout } = require('../../utils/auth')
-const { fetchMe, checkIn, updateProfile, updatePassword } = require('../../utils/api')
+const { fetchMe, updateProfile, updatePassword } = require('../../utils/api')
 
 Page({
   data: {
     themeClass: 'theme-light',
     user: null,
     refreshing: false,
-    checkingIn: false,
-    checkedInToday: false,
-    checkInText: '每日打卡 +10 积分',
     savingProfile: false,
     savingPassword: false,
     profileForm: { display_name: '', email: '', phone: '' },
@@ -31,13 +28,8 @@ Page({
 
   applyUser(user) {
     const visibleEmail = user && !user.isSyntheticEmail ? user.email : ''
-    const lastCheckInAt = user && user.lastCheckInAt ? new Date(user.lastCheckInAt) : null
-    const now = new Date()
-    const checkedInToday = !!lastCheckInAt && lastCheckInAt.getFullYear() === now.getFullYear() && lastCheckInAt.getMonth() === now.getMonth() && lastCheckInAt.getDate() === now.getDate()
     this.setData({
       user,
-      checkedInToday,
-      checkInText: checkedInToday ? '今日已打卡' : '每日打卡 +10 积分',
       avatarText: user && user.displayName ? user.displayName.slice(0, 1) : '演',
       profileForm: {
         display_name: user && user.displayName !== '微信用户' ? user.displayName : '',
@@ -57,23 +49,6 @@ Page({
       .finally(() => this.setData({ refreshing: false }))
   },
 
-  dailyCheckIn() {
-    if (this.data.checkedInToday || this.data.checkingIn) return
-    this.setData({ checkingIn: true })
-    checkIn().then((user) => {
-      getApp().globalData.user = user
-      this.applyUser(user)
-      wx.showToast({ title: '打卡成功 +10', icon: 'success' })
-    }).catch((err) => {
-      const message = err.message || '请稍后重试'
-      if (message.indexOf('Already checked in today') >= 0) {
-        wx.showToast({ title: '今日已打卡', icon: 'none' })
-        this.refreshUser()
-      } else {
-        wx.showModal({ title: '打卡失败', content: message, showCancel: false })
-      }
-    }).finally(() => this.setData({ checkingIn: false }))
-  },
 
   onProfileInput(e) {
     const field = e.currentTarget.dataset.field

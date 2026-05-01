@@ -34,12 +34,6 @@
       <view class="stat"><text>{{user.checkInCount}}</text><text>打卡次数</text></view>
     </view>
 
-    <view class="card checkin-card">
-      <view class="card-title">每日打卡</view>
-      <view class="card-desc">每天练习前打卡一次，奖励 10 积分。坚持记录会显示在账户中心。</view>
-      <button class="primary-btn" loading="{{checkingIn}}" disabled="{{checkedInToday || checkingIn}}" bindtap="dailyCheckIn">{{checkInText}}</button>
-    </view>
-
     <view class="card pay-card">
       <view class="card-title">VIP 与积分充值</view>
       <view class="card-desc">使用微信支付开通 VIP 或充值积分，支付成功后自动到账。</view>

@@ -2,16 +2,27 @@
   <view class="hero">
     <view class="eyebrow">自信实验室</view>
     <view class="title">心理疏导</view>
-    <view class="subtitle">把上台前的紧张、恐惧和担心说出来，演说大师会陪你拆解压力，重建表达自信。</view>
+    <view class="subtitle">把上台前的紧张、恐惧和担心说出来，演说大师的心理顾问会陪你拆解压力，重建表达自信。</view>
+  </view>
+
+  <view class="card history-card">
+    <view class="history-head">
+      <view>
+        <view class="card-title">历史疏导</view>
+        <view class="card-desc">可查看并继续之前的心理疏导记录。</view>
+      </view>
+      <button class="mini-btn" loading="{{historyLoading}}" bindtap="showHistory">查看</button>
+    </view>
+    <button class="secondary-btn compact-btn" bindtap="newSession">开始新的疏导</button>
   </view>
 
   <view class="card">
-    <view class="card-title">专属心理教练</view>
+    <view class="card-title">专属心理顾问</view>
     <view class="card-desc">你可以描述即将到来的演讲、最担心的场景，或者身体上的紧张反应。</view>
 
     <scroll-view class="message-list" scroll-y="true" scroll-into-view="bottom-anchor">
       <view wx:for="{{messages}}" wx:key="index" class="message {{item.role === 'user' ? 'user' : 'assistant'}}">
-        <view class="message-label">{{item.role === 'user' ? '我' : '心理教练'}}</view>
+        <view class="message-label">{{item.role === 'user' ? '我' : '心理顾问'}}</view>
         <view class="markdown-body chat-markdown">
           <block wx:for="{{item.blocks}}" wx:key="index" wx:for-item="block">
             <view wx:if="{{block.type === 'divider'}}" class="{{block.className}}"></view>
@@ -36,6 +47,6 @@
     </scroll-view>
 
     <textarea class="textarea" placeholder="例如：我一想到上台就心跳很快，怕忘词..." value="{{input}}" bindinput="handleInput" maxlength="2000" />
-    <button class="primary-btn" loading="{{loading}}" disabled="{{!input || loading}}" bindtap="sendMessage">发送</button>
+    <button class="primary-btn" loading="{{loading}}" disabled="{{!input || loading}}" bindtap="sendMessage">发送给顾问</button>
   </view>
 </view>

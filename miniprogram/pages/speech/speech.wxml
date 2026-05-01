@@ -1,8 +1,19 @@
 <view class="container {{themeClass}}">
   <view class="hero">
-    <view class="eyebrow">智能创作</view>
+    <view class="eyebrow">专家共创</view>
     <view class="title">演说讲稿生成</view>
-    <view class="subtitle">先和演说教练聊清楚主题、场景、受众和目标，再一键整理成正式讲稿。</view>
+    <view class="subtitle">先和演说专家聊清楚主题、场景、受众和目标，再一键整理成正式讲稿。</view>
+  </view>
+
+  <view class="card history-card">
+    <view class="history-head">
+      <view>
+        <view class="card-title">历史咨询</view>
+        <view class="card-desc">可查看并继续之前的讲稿访谈记录。</view>
+      </view>
+      <button class="mini-btn" loading="{{historyLoading}}" bindtap="showHistory">查看</button>
+    </view>
+    <button class="secondary-btn compact-btn" bindtap="newSession">开始新的讲稿咨询</button>
   </view>
 
   <view class="card">
@@ -10,7 +21,7 @@
     <view class="card-desc">可以直接告诉我：演讲主题、预计时长、听众是谁、你希望他们听完后做什么。</view>
     <scroll-view class="message-list" scroll-y="true" scroll-into-view="bottom-anchor">
       <view wx:for="{{messages}}" wx:key="index" class="message {{item.role === 'user' ? 'user' : 'assistant'}}">
-        <view class="message-label">{{item.role === 'user' ? '我' : '演说教练'}}</view>
+        <view class="message-label">{{item.role === 'user' ? '我' : '演说专家'}}</view>
         <view class="markdown-body chat-markdown">
           <block wx:for="{{item.blocks}}" wx:key="index" wx:for-item="block">
             <view wx:if="{{block.type === 'divider'}}" class="{{block.className}}"></view>
@@ -35,7 +46,7 @@
     </scroll-view>
 
     <textarea class="textarea" placeholder="输入你的想法，例如：我要做一场面向团队的年度动员演讲..." value="{{input}}" bindinput="handleInput" maxlength="2000" />
-    <button class="primary-btn" loading="{{chatLoading}}" disabled="{{!input || chatLoading}}" bindtap="sendMessage">发送给教练</button>
+    <button class="primary-btn" loading="{{chatLoading}}" disabled="{{!input || chatLoading}}" bindtap="sendMessage">发送给专家</button>
     <button class="secondary-btn" loading="{{finalLoading}}" disabled="{{messages.length < 3 || finalLoading}}" bindtap="generateFinal">整理生成正式讲稿</button>
   </view>
 

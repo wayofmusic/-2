@@ -1,6 +1,6 @@
 <view class="container home-page {{themeClass}}">
   <view class="hero hero-premium">
-    <view class="eyebrow">AI 演说教练</view>
+    <view class="eyebrow">专家演说训练</view>
     <view class="title">把临场表达，训练成你的优势</view>
     <view class="subtitle">讲稿生成、视频测评、心理疏导，一站式提升演讲与上台表现。</view>
     <view wx:if="{{user}}" class="hero-metrics">
@@ -23,7 +23,7 @@
       <view class="feature-icon">✍️</view>
       <view class="feature-main">
         <view class="feature-title">讲稿生成</view>
-        <view class="feature-desc">AI 访谈追问，整理成正式讲稿。</view>
+        <view class="feature-desc">专家访谈追问，整理成正式讲稿。</view>
       </view>
       <view class="arrow">›</view>
     </view>

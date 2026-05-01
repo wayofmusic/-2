@@ -1,5 +1,5 @@
 const { ensureLogin } = require('../../utils/auth')
-const { analyzeMediaFile, fetchMe } = require('../../utils/api')
+const { analyzeMediaFile, fetchMe, listHistory, createHistory } = require('../../utils/api')
 const { markdownToBlocks } = require('../../utils/markdown')
 
 const DEFAULT_PROMPT = `你是一位专业的演讲表达教练。请分析这段演讲视频/音频，并用中文输出结构化报告：
@@ -8,7 +8,12 @@ const DEFAULT_PROMPT = `你是一位专业的演讲表达教练。请分析这�
 3. 需要改进的地方
 4. 如果是视频，请分析肢体语言、表情、眼神和台风；如果是音频，请分析语速、停顿、情绪和感染力
 5. 给出 3 条下一次练习建议
-6. 最后给出百分制评分。`
+6. 最后给出百分制评分。输出时像真人专家的测评报告，不要提到AI、模型或机器人。`
+
+function reportTitle(file) {
+  const name = file && file.name ? file.name : '表达测评'
+  return name.length > 24 ? `${name.slice(0, 24)}...` : name
+}
 
 Page({
   data: {
@@ -16,6 +21,8 @@ Page({
     user: null,
     file: null,
     loading: false,
+    historyLoading: false,
+    historyItems: [],
     report: '',
     reportBlocks: [],
     prompt: DEFAULT_PROMPT
@@ -24,8 +31,46 @@ Page({
   onShow() {
     const app = getApp()
     if (app.getThemeState) this.setData(app.getThemeState())
-    if (app.globalData.user) this.setData({ user: app.globalData.user })
-    else ensureLogin().then(({ user }) => this.setData({ user })).catch(() => this.setData({ user: null }))
+    if (app.globalData.user) {
+      this.setData({ user: app.globalData.user })
+      this.loadHistory()
+    } else {
+      ensureLogin().then(({ user }) => { this.setData({ user }); this.loadHistory() }).catch(() => this.setData({ user: null }))
+    }
+  },
+
+  loadHistory() {
+    this.setData({ historyLoading: true })
+    return listHistory('video-analysis')
+      .then((historyItems) => this.setData({ historyItems }))
+      .catch(() => null)
+      .finally(() => this.setData({ historyLoading: false }))
+  },
+
+  showHistory() {
+    if (!this.data.historyItems.length) {
+      wx.showToast({ title: '暂无测评历史', icon: 'none' })
+      return
+    }
+    wx.showActionSheet({
+      itemList: this.data.historyItems.slice(0, 6).map((item) => item.title || '未命名测评'),
+      success: (res) => {
+        const session = this.data.historyItems[res.tapIndex]
+        if (session) this.openHistory(session)
+      }
+    })
+  },
+
+  openHistory(session) {
+    const assistant = (session.messages || []).find((m) => m.role === 'assistant' || m.role === 'model')
+    const report = assistant ? assistant.content : ''
+    const extra = session.extraData || {}
+    this.setData({
+      report,
+      reportBlocks: markdownToBlocks(report),
+      file: extra.file || null
+    })
+    wx.showToast({ title: '已打开历史', icon: 'success' })
   },
 
   formatSize(size) {
@@ -63,6 +108,22 @@ Page({
 
   clearFile() { this.setData({ file: null, report: '', reportBlocks: [] }) },
 
+  saveReportHistory(report) {
+    if (!report) return Promise.resolve(null)
+    const file = this.data.file ? Object.assign({}, this.data.file, { path: '' }) : null
+    return createHistory('video-analysis', {
+      title: reportTitle(this.data.file),
+      messages: [
+        { role: 'user', content: file ? `上传${file.type === 'video' ? '视频' : '音频'}：${file.name}` : '上传表达素材' },
+        { role: 'assistant', content: report }
+      ],
+      extra_data: { file }
+    }).then((session) => {
+      this.loadHistory()
+      return session
+    }).catch(() => null)
+  },
+
   startAnalyze() {
     if (!this.data.user) { wx.navigateTo({ url: '/pages/login/login' }); return }
     if (!this.data.file) { wx.showToast({ title: '请先选择文件', icon: 'none' }); return }
@@ -72,6 +133,7 @@ Page({
     analyzeMediaFile(this.data.file.path, this.data.prompt).then((res) => {
       const report = res.text || '未生成报告'
       this.setData({ report, reportBlocks: markdownToBlocks(report) })
+      this.saveReportHistory(report)
       return fetchMe().then((user) => { getApp().globalData.user = user; this.setData({ user }) }).catch(() => null)
     }).catch((err) => {
       wx.showModal({ title: '分析失败', content: err.message || '请稍后重试', showCancel: false })

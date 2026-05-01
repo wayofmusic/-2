@@ -31,7 +31,13 @@
       <view class="stat"><text>{{user.points}}</text><text>当前积分</text></view>
       <view class="stat"><text>{{user.credits}}</text><text>累计消耗</text></view>
       <view class="stat"><text>{{user.tier === 'vip' ? 'VIP' : '普通'}}</text><text>会员状态</text></view>
-      <view class="stat"><text>{{user.checkInCount}}</text><text>签到次数</text></view>
+      <view class="stat"><text>{{user.checkInCount}}</text><text>打卡次数</text></view>
+    </view>
+
+    <view class="card checkin-card">
+      <view class="card-title">每日打卡</view>
+      <view class="card-desc">每天练习前打卡一次，奖励 10 积分。坚持记录会显示在账户中心。</view>
+      <button class="primary-btn" loading="{{checkingIn}}" disabled="{{checkedInToday || checkingIn}}" bindtap="dailyCheckIn">{{checkInText}}</button>
     </view>
 
     <view class="card pay-card">

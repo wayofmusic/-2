@@ -221,6 +221,41 @@ function updateProfile(payload) {
   }).then(normalizeUser)
 }
 
+
+function checkIn() {
+  return request('/me/check-in', { method: 'POST' }).then(normalizeUser)
+}
+
+function normalizeHistorySession(session) {
+  if (!session) return null
+  return {
+    id: session.id,
+    type: session.type,
+    title: session.title || '未命名记录',
+    extraData: session.extra_data || {},
+    createdAt: session.created_at,
+    updatedAt: session.updated_at,
+    messages: (session.messages || []).map((message) => ({
+      id: message.id,
+      role: message.role === 'model' ? 'assistant' : message.role,
+      content: message.content || '',
+      sortOrder: message.sort_order || 0
+    }))
+  }
+}
+
+function listHistory(type) {
+  return request(`/history/${type}`).then((items) => (items || []).map(normalizeHistorySession))
+}
+
+function createHistory(type, payload) {
+  return request(`/history/${type}`, { method: 'POST', data: payload }).then(normalizeHistorySession)
+}
+
+function updateHistory(type, sessionId, payload) {
+  return request(`/history/${type}/${sessionId}`, { method: 'PATCH', data: payload }).then(normalizeHistorySession)
+}
+
 function updatePassword(payload) {
   return request('/me/password', {
     method: 'PATCH',
@@ -343,6 +378,10 @@ module.exports = {
   loginWithWechatCode,
   fetchMe,
   updateProfile,
+  checkIn,
+  listHistory,
+  createHistory,
+  updateHistory,
   updatePassword,
   createWechatJsapiOrder,
   fetchPaymentOrder,

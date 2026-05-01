@@ -87,14 +87,26 @@ page {
   border-radius: 24rpx;
   background: #fffdf7;
   border: 1rpx solid rgba(97, 74, 33, 0.16);
-  padding: 24rpx;
   font-size: 28rpx;
   color: #27211a;
+}
+
+.input {
+  height: 76rpx;
+  min-height: 76rpx;
+  line-height: 76rpx;
+  padding: 0 24rpx;
+}
+
+.input-placeholder {
+  color: #a89d8d;
+  line-height: 76rpx;
 }
 
 .textarea {
   min-height: 220rpx;
   line-height: 1.6;
+  padding: 24rpx;
 }
 
 .result {
@@ -179,6 +191,7 @@ page {
 .theme-dark .primary-btn { background: #d5a226; color: #14100b; }
 .theme-dark .secondary-btn { background: rgba(240, 201, 107, 0.14); color: #f0c96b; }
 .theme-dark .input, .theme-dark .textarea { background: #211a13; border-color: rgba(240, 201, 107, 0.18); color: #f5ecdc; }
+.theme-dark .input-placeholder { color: #817668; }
 .theme-dark .input::placeholder, .theme-dark .textarea::placeholder { color: #817668; }
 .theme-dark .result { background: #211a13; color: #f3eadb; border-left-color: #d5a226; }
 .theme-dark .muted { color: #9f9482; }

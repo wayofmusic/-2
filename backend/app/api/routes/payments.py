@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.payment import PaymentOrder
+from app.models.settings import FeatureFlag
 from app.models.user import User
 from app.schemas.payment import (
     PaymentOrderCreateRequest,
@@ -91,6 +92,11 @@ def _mark_paid(order: PaymentOrder, user: User, *, trade_no: str | None = None, 
     return True
 
 
+def _wechat_pay_enabled(db: Session) -> bool:
+    flag = db.get(FeatureFlag, 'wechat_pay_enabled')
+    return bool(flag.enabled) if flag else False
+
+
 @router.post("/orders", response_model=PaymentOrderCreateResponse)
 def create_order(
     payload: PaymentOrderCreateRequest,
@@ -132,6 +138,8 @@ def create_wechat_jsapi_order(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PaymentOrderCreateResponse:
+    if not _wechat_pay_enabled(db):
+        raise HTTPException(status_code=404, detail="微信支付功能暂未开放")
     if not current_user.wechat_openid:
         raise HTTPException(status_code=400, detail="当前账号未绑定微信 OpenID，请使用微信小程序登录后再支付")
     try:

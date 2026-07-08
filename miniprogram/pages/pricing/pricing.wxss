@@ -1,5 +1,35 @@
 .pricing-hero {
-  background: linear-gradient(135deg, #23170a, #a97912);
+  position: relative;
+  width: 100vw;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0 0 18rpx;
+  padding: 32rpx 52rpx 24rpx;
+  height: 318rpx;
+  overflow: hidden;
+  background: #fff5e1;
+  box-sizing: border-box;
+}
+
+.theme-dark .pricing-hero {
+  background: #0b0806;
+}
+
+.pricing-hero > view {
+  position: relative;
+  z-index: 2;
+}
+
+.pricing-hero .eyebrow,
+.pricing-hero .title,
+.pricing-hero .subtitle {
+  /* 浅色模式不加阴影 */
+}
+
+.theme-dark .pricing-hero .eyebrow,
+.theme-dark .pricing-hero .title,
+.theme-dark .pricing-hero .subtitle {
+  color: #fff3dc;
 }
 
 .account-card {
@@ -25,6 +55,24 @@
   display: flex;
   flex-direction: column;
   gap: 24rpx;
+}
+
+/* 平板适配：产品列表 2 列网格 */
+@media (min-width: 768px) {
+  .product-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 32rpx;
+  }
+}
+
+/* 横屏适配：手机横屏也用 2 列 */
+@media (orientation: landscape) and (max-width: 767px) {
+  .product-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24rpx;
+  }
 }
 
 .product-card {
@@ -65,6 +113,13 @@
   font-size: 56rpx;
   font-weight: 900;
   color: #b8860b;
+}
+
+/* 平板适配：价格字体更大 */
+@media (min-width: 768px) {
+  .price {
+    font-size: 64rpx;
+  }
 }
 
 .feature-list {
@@ -134,4 +189,25 @@
 .theme-dark .order-status.paid {
   color: #9af0b5;
   background: rgba(154, 240, 181, 0.12);
+}
+
+/* ================== 充值页横屏适配 ================== */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pricing-hero { height: auto !important; min-height: 0 !important; padding: 16rpx 24rpx !important; }
+  .pricing-hero .title { font-size: 32rpx !important; }
+  .pricing-hero .subtitle { display: none !important; }
+  .account-card { padding: 16rpx 20rpx !important; margin: 16rpx 24rpx !important; }
+  .product-list { gap: 16rpx !important; grid-template-columns: repeat(3, 1fr) !important; }
+  .product-card { padding: 20rpx !important; }
+  .product-name { font-size: 28rpx !important; }
+  .price { font-size: 44rpx !important; margin-top: 12rpx !important; }
+  .feature { font-size: 22rpx !important; }
+  .primary-btn { height: 72rpx !important; line-height: 72rpx !important; font-size: 26rpx !important; margin-top: 16rpx !important; }
+  .notice-card { padding: 16rpx 20rpx !important; }
+}
+
+@media (min-width: 768px) and (orientation: landscape) {
+  .pricing-hero { max-width: 1400rpx; margin: 0 auto 16rpx; }
+  .product-list { grid-template-columns: repeat(3, 1fr) !important; max-width: 1400rpx; margin: 0 auto; }
+  .account-card, .order-card, .notice-card { max-width: 1400rpx; margin: 16rpx auto !important; }
 }

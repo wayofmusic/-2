@@ -12,6 +12,15 @@ class SystemPrompt(TimestampMixin, Base):
     speech_generator_chat_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
     speech_interview_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
     psychology_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    memory_extraction_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class FeatureFlag(TimestampMixin, Base):
+    __tablename__ = "feature_flags"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    description: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
 class AIProviderConfig(TimestampMixin, Base):

@@ -1,0 +1,80 @@
+<view class="container checkin-page {{themeClass}}">
+ <!--顶部积分 Hero -->
+ <view class="points-hero">
+ <view class="points-eyebrow">当前积分余额</view>
+ <view class="points-value">{{user.points ||0}}</view>
+ <view class="points-sub">已累计打卡 {{user.checkInCount ||0}} 天 · 本周期第 {{streakDays || 1}} 天 · 会员：{{user.tier === 'vip' ? 'VIP' : '普通'}}</view>
+ <button wx:if="{{!checkedInToday}}" class="points-btn primary" loading="{{checkingIn}}" bindtap="doCheckIn">
+   <block wx:if="{{todayBonus > 0}}">今日打卡 +{{todayBase}} + 大奖 {{todayBonus}}</block>
+   <block wx:else>今日签到 +{{todayReward}}</block>
+ </button>
+ <view wx:else class="points-btn done">今日已签到 +{{todayReward}} · 明日再来</view>
+ </view>
+
+ <!--连续签到7 天 -->
+ <view class="card streak-card">
+ <view class="card-head">
+ <view>
+ <view class="card-title">连续打卡</view>
+ <view class="card-desc">坚持打卡，连续天数越高，每日奖励越多。</view>
+ </view>
+ <view class="streak-tag">连续 {{streakDays}} 天</view>
+ </view>
+ <view class="streak-row">
+ <view wx:for="{{weekDays}}" wx:key="index" class="streak-day {{item.state}}">
+ <view class="streak-day-name">{{item.label}}</view>
+ <view class="streak-day-dot">
+   <text wx:if="{{item.state === 'done'}}">✓</text>
+   <text wx:elif="{{item.state === 'today'}}">{{item.reward}}</text>
+ </view>
+ <view class="streak-day-reward" wx:if="{{item.rewardText && item.state !== 'today'}}">{{item.rewardText}}</view>
+ <view class="streak-day-reward streak-day-bonus" wx:elif="{{item.bonus > 0 && item.state === 'today'}}">+{{item.bonus}} 大奖</view>
+ </view>
+ </view>
+ </view>
+
+ <!--积分任务 -->
+ <view class="card tasks-card">
+ <view class="card-title">每日任务</view>
+ <view class="card-desc">完成任务即可领取积分奖励。</view>
+ <view class="task-list">
+ <view wx:for="{{tasks}}" wx:key="id" class="task-item {{item.done ? 'done' : ''}}">
+ <view class="task-icon">{{item.icon}}</view>
+ <view class="task-main">
+ <view class="task-title">{{item.title}}</view>
+ <view class="task-desc">{{item.desc}}</view>
+ </view>
+ <view class="task-reward">+{{item.reward}}</view>
+ <button wx:if="{{!item.done}}" class="task-btn" bindtap="goTask" data-id="{{item.id}}">去完成</button>
+ <view wx:else class="task-status done-tag">已完成</view>
+ </view>
+ </view>
+ </view>
+
+ <!--积分流水 -->
+ <view class="card flow-card">
+ <view class="card-title">积分流水</view>
+ <view wx:if="{{history.length}}" class="flow-list">
+ <view wx:for="{{history}}" wx:key="id" class="flow-item">
+ <view>
+ <view class="flow-title">{{item.title}}</view>
+ <view class="flow-time">{{item.timeText}}</view>
+ </view>
+ <view class="flow-points {{item.points >0 ? 'plus' : 'minus'}}">{{item.points >0 ? '+' : ''}}{{item.points}}</view>
+ </view>
+ </view>
+ <view wx:else class="empty-tip">暂无积分变动，去完成任务领取奖励吧。</view>
+ </view>
+
+ <!--积分商城入口 -->
+ <view class="card shop-card" bindtap="goPricing">
+ <view class="shop-icon">🎁</view>
+ <view class="shop-main">
+ <view class="card-title">积分商城</view>
+ <view class="card-desc">使用积分兑换 VIP 时长或充值积分包。</view>
+ </view>
+ <view class="arrow">›</view>
+ </view>
+
+ <view class="footer-tip">积分规则：21 天周期内 1-6 天每日 +10，第 7 天 +10+100；8-13 天 +20，第 14 天 +20+200；15-20 天 +30，第 21 天 +30+300；第 22 天重新从第 1 天开始。</view>
+</view>

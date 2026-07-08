@@ -48,8 +48,8 @@ function getThemeModeLabel(mode) {
 function applyChromeTheme(activeTheme) {
   const isDark = activeTheme === 'dark'
   wx.setNavigationBarColor({
-    frontColor: '#ffffff',
-    backgroundColor: isDark ? '#0d0b08' : '#15120b'
+    frontColor: isDark ? '#ffffff' : '#000000',
+    backgroundColor: isDark ? '#0d0b08' : '#fff5e1'
   })
   if (wx.setTabBarStyle) {
     wx.setTabBarStyle({
@@ -61,9 +61,9 @@ function applyChromeTheme(activeTheme) {
   }
   if (wx.setBackgroundColor) {
     wx.setBackgroundColor({
-      backgroundColor: isDark ? '#0f0d0a' : '#f7f2e8',
-      backgroundColorTop: isDark ? '#0f0d0a' : '#f7f2e8',
-      backgroundColorBottom: isDark ? '#0f0d0a' : '#f7f2e8'
+      backgroundColor: isDark ? '#0b0806' : '#fff5e1',
+      backgroundColorTop: isDark ? '#0b0806' : '#fff5e1',
+      backgroundColorBottom: isDark ? '#0b0806' : '#fff5e1'
     })
   }
 }

@@ -1,0 +1,277 @@
+/* 
+ * speech-quick 页面 - Token 重构版本
+ * 这是使用 Token 系统重构后的示例
+ * 对比原版 speech-quick.wxss，这个版本：
+ * 1. 使用语义化 Token 替代硬编码值
+ * 2. 更易维护和主题化
+ * 3. 自动支持暗色模式
+ */
+
+.container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: var(--color-bg-base);
+}
+
+/* 顶部标题 */
+.header {
+  padding: var(--spacing-xl) var(--spacing-xl) var(--spacing-lg);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-base) 100%);
+  border-bottom: none;
+}
+
+.header-title {
+  font-size: var(--heading-1-size);
+  font-weight: var(--heading-1-weight);
+  color: var(--color-text-primary);
+  margin-bottom: var(--spacing-sm);
+  letter-spacing: -0.5rpx;
+}
+
+.header-subtitle {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+/* 表单区域 */
+.form-area {
+  flex: 1;
+  padding: var(--spacing-lg) var(--spacing-page);
+  padding-bottom: var(--spacing-xl);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.form-item {
+  margin-bottom: var(--spacing-stack);
+  padding: var(--spacing-card);
+  background-color: var(--color-bg-card);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  transition: all var(--transition-slow);
+}
+
+.form-item:active {
+  transform: scale(0.995);
+  box-shadow: var(--card-shadow-hover);
+}
+
+/* 表单标签 */
+.form-label {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--label-spacing);
+}
+
+.label-text {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--color-text-primary);
+  letter-spacing: 0.5rpx;
+}
+
+.label-required {
+  margin-left: var(--spacing-xs);
+  color: var(--color-error);
+  font-size: var(--font-size-base);
+}
+
+.label-optional {
+  margin-left: var(--spacing-xs);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* 表单提示 */
+.form-hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  margin-bottom: var(--spacing-sm);
+  line-height: var(--line-height-base);
+  padding-left: var(--spacing-2xs);
+}
+
+/* 输入框 */
+.form-input {
+  width: 100%;
+  min-height: var(--input-height);
+  padding: var(--input-padding);
+  background-color: var(--color-bg-input);
+  border: var(--input-border-width) solid transparent;
+  border-radius: var(--input-radius);
+  font-size: var(--input-font-size);
+  color: var(--color-text-primary);
+  line-height: var(--line-height-base);
+  transition: all var(--transition-base);
+}
+
+.form-input:focus {
+  background-color: var(--color-bg-card);
+  border-color: var(--color-border-focus);
+  box-shadow: var(--input-focus-ring);
+}
+
+.textarea-large {
+  min-height: 200rpx;
+}
+
+/* 选择器 */
+.picker-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--input-padding);
+  background-color: var(--color-bg-input);
+  border: var(--input-border-width) solid transparent;
+  border-radius: var(--input-radius);
+  transition: all var(--transition-base);
+}
+
+.picker-box:active {
+  background-color: var(--color-bg-card);
+  border-color: var(--color-border-focus);
+}
+
+.picker-value {
+  font-size: var(--input-font-size);
+  color: var(--color-text-primary);
+}
+
+.picker-placeholder {
+  font-size: var(--input-font-size);
+  color: var(--color-text-tertiary);
+}
+
+.picker-arrow {
+  font-size: 20rpx;
+  color: var(--color-text-tertiary);
+}
+
+/* 自定义时长输入 */
+.custom-duration-input {
+  padding: var(--input-padding);
+  background: var(--color-bg-input);
+  border-radius: var(--input-radius);
+  font-size: var(--input-font-size);
+  color: var(--color-text-primary);
+}
+
+/* 操作区域 */
+.action-area {
+  padding: var(--spacing-md) var(--spacing-lg);
+  padding-bottom: calc(var(--spacing-md) + env(safe-area-inset-bottom));
+  background-color: var(--color-bg-elevated);
+  border-top: 1rpx solid var(--color-border-base);
+}
+
+/* 生成按钮 */
+.generate-btn {
+  width: 100%;
+  height: var(--button-height);
+  line-height: var(--button-height);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-hover) 100%);
+  color: var(--color-text-inverse);
+  font-size: var(--button-font-size);
+  font-weight: var(--button-font-weight);
+  border-radius: var(--button-radius);
+  border: none;
+  box-shadow: var(--button-shadow);
+  transition: all var(--transition-base);
+}
+
+.generate-btn:active {
+  transform: scale(0.98);
+  box-shadow: var(--button-shadow-hover);
+}
+
+.generate-btn:disabled {
+  opacity: 0.5;
+  background: var(--color-text-disabled);
+}
+
+/* 结果弹窗 */
+.result-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.result-content {
+  width: 90%;
+  max-height: 80vh;
+  background-color: var(--color-bg-elevated);
+  border-radius: var(--card-radius);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-lg);
+  border-bottom: 1rpx solid var(--color-border-base);
+}
+
+.result-title {
+  font-size: var(--heading-2-size);
+  font-weight: var(--heading-2-weight);
+  color: var(--color-text-primary);
+}
+
+.close-btn {
+  width: 64rpx;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+  color: var(--color-text-tertiary);
+  line-height: 1;
+}
+
+.result-body {
+  flex: 1;
+  padding: var(--spacing-lg);
+  overflow-y: auto;
+}
+
+.result-actions {
+  display: flex;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md) var(--spacing-lg);
+  border-top: 1rpx solid var(--color-border-base);
+}
+
+.secondary-btn {
+  flex: 1;
+  height: var(--button-height-sm);
+  line-height: var(--button-height-sm);
+  background-color: transparent;
+  border: 2rpx solid var(--color-primary-hover);
+  color: var(--color-primary-hover);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  border-radius: var(--button-radius);
+}
+
+.primary-btn {
+  flex: 1;
+  height: var(--button-height-sm);
+  line-height: var(--button-height-sm);
+  background-color: var(--color-primary-hover);
+  color: var(--color-text-inverse);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  border-radius: var(--button-radius);
+  border: none;
+}

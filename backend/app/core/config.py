@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     wechat_pay_notify_url: str = ""
     wechat_pay_api_base_url: str = "https://api.mch.weixin.qq.com"
 
+    # Xunfei Speech Recognition
+    xfyun_appid: str = ""
+    xfyun_api_secret: str = ""
+    xfyun_api_key: str = ""
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.app_cors_origins.split(",") if origin.strip()]

@@ -1,0 +1,5 @@
+<view class="page-banner {{themeClass}}">
+  <image class="banner-img banner-light" src="/assets/speech/top-banner.jpg" mode="aspectFill" />
+  <image class="banner-img banner-dark" src="/assets/speech/top-banner-dark.jpg" mode="aspectFill" />
+  <view class="banner-overlay"></view>
+</view>

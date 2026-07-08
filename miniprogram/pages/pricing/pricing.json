@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "充值 VIP"
+  "navigationBarTitleText": "充值 VIP",
+  "usingComponents": {
+    "page-banner": "/components/page-banner/page-banner"
+  }
 }

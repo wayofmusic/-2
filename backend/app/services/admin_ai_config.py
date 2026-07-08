@@ -25,6 +25,21 @@ def _mask_key(key: str | None) -> str | None:
     return f"{key[:4]}***{key[-4:]}"
 
 
+def _uses_gpt5_parameter_profile(model: str | None) -> bool:
+    normalized = (model or "").strip().lower().replace("_", "-")
+    return normalized.startswith("gpt-5") or normalized.startswith("gpt5")
+
+
+def _openai_test_payload(model: str, messages: list[dict[str, str]], max_completion_tokens: int = 16) -> dict[str, Any]:
+    payload: dict[str, Any] = {"model": model, "messages": messages}
+    if _uses_gpt5_parameter_profile(model):
+        payload["max_completion_tokens"] = max_completion_tokens
+    else:
+        payload["temperature"] = 0
+        payload["max_tokens"] = max_completion_tokens
+    return payload
+
+
 def build_admin_ai_config_response(payload_like: Any) -> dict[str, Any]:
     return {
         "provider_type": getattr(payload_like, "provider_type", "google") or "google",
@@ -69,12 +84,11 @@ def _test_openai_compatible(base_url: str | None, api_key: str | None, model: st
 
     url = f"{_normalize_url(base_url)}/chat/completions"
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    payload = {
-        "model": model,
-        "messages": [{"role": "user", "content": "Reply with OK only."}],
-        "temperature": 0,
-        "max_tokens": 16,
-    }
+    payload = _openai_test_payload(
+        model,
+        [{"role": "user", "content": "Reply with OK only."}],
+        max_completion_tokens=16,
+    )
 
     try:
         response = httpx.post(url, headers=headers, json=payload, timeout=30)

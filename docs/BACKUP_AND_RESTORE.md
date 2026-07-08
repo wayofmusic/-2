@@ -1,119 +1,159 @@
-# SpeechPro / 演说大师 GitHub 备份与恢复方案
+# 演说大师 GitHub 备份与恢复
 
-备份时间：2026-04-30 08:12:05 UTC
+最后更新：2026-07-08
 
-## 1. 备份范围
+## 1. 备份目标
 
-本仓库用于备份当前 `speech.xuebage.top` 所用 SpeechPro 网站的前端、后端和部署方案。
+GitHub 仓库保存“可接手开发”的完整工程资料：
 
-已纳入 GitHub 备份：
+- Web 前端源码。
+- FastAPI 后端源码与测试。
+- 微信小程序源码。
+- 配置模板、部署脚本、Nginx/systemd 示例。
+- 产品文档、开发文档、使用文档、支付/语音/记忆等专题文档。
 
-- 前端源码：`src/`
-- 前端构建与项目配置：`package.json`、`package-lock.json`、`vite.config.ts`、`tsconfig.json`、`index.html`、`Dockerfile`
-- 后端源码：`backend/app/`
-- 后端依赖与初始化文件：`backend/requirements.txt`、`backend/init.sql`、`backend/docker-compose.yml`
-- 后端测试：`backend/tests/`
-- 部署方案：`deploy/`
-- 产品/工程方案文档：`docs/`
-- 示例环境变量：`.env.example`、`backend/.env.example`
+不提交到 GitHub：
 
-明确不纳入 GitHub：
+- 真实 `.env*`、API Key、JWT Secret、微信 AppSecret、支付密钥。
+- PostgreSQL 数据库、备份 SQL、SQLite/DB 文件。
+- 上传文件、用户媒体、日志。
+- `node_modules/`、`backend/.venv/`、`dist/`、`__pycache__/`、`.pytest_cache/`。
+- 小程序私有 IDE 配置 `project.private.config.json`。
 
-- 真实密钥与运行时配置：`.env.local`、`backend/.env`
-- 前端依赖目录：`node_modules/`
-- 后端虚拟环境：`backend/.venv/`
-- 前端构建产物：`dist/`
-- Python 缓存、测试缓存、日志、数据库文件
+## 2. 当前生产信息
 
-## 2. 当前生产部署结构
-
-- 域名：`speech.xuebage.top`
-- 前端：React + Vite 静态站点，由 Nginx 提供访问
-- 后端：FastAPI，systemd 服务名 `speechpro-api.service`
+- 生产域名：`https://speech.xuebage.top`
+- 服务器源码目录：`/opt/speechpro`
+- Web 静态目录：`/var/www/speechpro/`
+- 后端 systemd 服务：`speechpro-api.service`
 - 后端监听：`127.0.0.1:8000`
-- 反向代理：Nginx 将 `/api/` 转发到后端
-- 数据库：PostgreSQL
-- 鉴权：JWT
-- AI：后端代理 Gemini / 兼容模型配置
+- GitHub remote：`https://github.com/wayofmusic/-2.git`
 
-## 3. 恢复步骤
-
-### 3.1 克隆仓库
+## 3. GitHub 备份流程
 
 ```bash
-git clone <GitHub 仓库地址> speechpro
-cd speechpro
-```
+cd /opt/speechpro
 
-### 3.2 前端恢复
-
-```bash
-cp .env.example .env.local
-npm install
+git status --short
+npm run lint
 npm run build
+cd backend && source .venv/bin/activate && python -m compileall app && pytest
+cd /opt/speechpro
+
+git add -A
+
+git diff --cached --name-only | grep -E '(^|/)\.env($|\.)|node_modules/|backend/\.venv/|dist/|__pycache__/|\.pyc$|\.pytest_cache/|project\.private\.config\.json|\.db$|\.sqlite$' && exit 1 || true
+
+git commit -m "Backup SpeechPro production project"
+git push origin main
 ```
 
-构建产物在：
+如果远端 `main` 与服务器当前状态差异较大，而当前任务只是保存生产快照，可推送日期备份分支：
 
 ```bash
-dist/
+git checkout -B backup/speechpro-YYYYMMDD
+git push -u origin backup/speechpro-YYYYMMDD
 ```
 
-### 3.3 后端恢复
+## 4. 数据库与上传文件单独备份
+
+GitHub 不保存业务数据。生产迁移或灾备时应单独备份 PostgreSQL 和上传目录。
+
+示例：
 
 ```bash
+# 数据库，具体库名/用户以 backend/.env 为准
+pg_dump "$DATABASE_URL" > speechpro-$(date +%Y%m%d-%H%M%S).sql
+
+# 上传文件，路径以实际 STATIC/UPLOAD 配置为准
+sudo tar -czf speechpro-uploads-$(date +%Y%m%d-%H%M%S).tar.gz /opt/speechpro/backend/static
+```
+
+备份文件应放在服务器安全目录或对象存储，不提交 GitHub。
+
+## 5. 新服务器恢复步骤
+
+### 5.1 克隆与依赖
+
+```bash
+git clone https://github.com/wayofmusic/-2.git speechpro
+cd speechpro
+npm install
 cd backend
-cp .env.example .env
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-然后按实际生产环境补齐 `backend/.env` 中的真实值，例如：
-
-- `DATABASE_URL` / PostgreSQL 连接信息
-- `POSTGRES_PASSWORD`
-- `JWT_SECRET`
-- `ADMIN_BOOTSTRAP_EMAIL`
-- `GEMINI_API_KEY`
-- 支付、对象存储、视频分析等第三方服务密钥
-
-### 3.4 数据库恢复
-
-如果是全新环境，可以先参考：
+### 5.2 配置环境变量
 
 ```bash
+cd /opt/speechpro
+cp .env.example .env.local
+cp backend/.env.example backend/.env
+```
+
+补全：
+
+- 数据库连接。
+- JWT Secret。
+- 管理员初始化账号。
+- AI Provider Key。
+- 讯飞语音识别 Key。
+- 微信小程序 AppID/AppSecret。
+- 支付相关配置。
+
+真实值从安全渠道获取，不应出现在 GitHub。
+
+### 5.3 恢复数据库和静态文件
+
+```bash
+psql "$DATABASE_URL" < speechpro-YYYYMMDD-HHMMSS.sql
+sudo tar -xzf speechpro-uploads-YYYYMMDD-HHMMSS.tar.gz -C /
+```
+
+### 5.4 启动服务
+
+```bash
+cd /opt/speechpro
+npm run build
+sudo rsync -a --delete dist/ /var/www/speechpro/
+
 cd backend
-docker compose up -d
+source .venv/bin/activate
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-生产环境需要配合数据库备份进行恢复；本 GitHub 备份只保存代码和方案，不保存用户数据、订单数据、媒体文件或数据库 dump。
+生产建议用 systemd：
 
-### 3.5 服务恢复
+```ini
+ExecStart=/opt/speechpro/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 4 --timeout-keep-alive 75
+```
 
-部署模板位于：
-
-- Nginx：`deploy/nginx/speechpro.conf`
-- systemd：`deploy/systemd/speechpro-api.service`
-- 详细说明：`deploy/DEPLOYMENT.md`、`deploy/SELF_HOSTED_STACK.md`
-
-恢复后验证：
+### 5.5 验证
 
 ```bash
+curl http://127.0.0.1:8000/api/health
 curl -I https://speech.xuebage.top/
-curl https://speech.xuebage.top/api/health
-systemctl status speechpro-api.service
 ```
 
-## 4. 备份安全原则
+再人工验证：
 
-- 不把真实 `.env`、API Key、私钥、数据库密码提交到 GitHub。
-- GitHub 只保存可复现的源码、依赖描述、部署模板和方案文档。
-- 真实生产密钥应保存在服务器环境变量、密码管理器或 GitHub Actions Secrets 中。
-- 数据库和用户上传文件需要单独做周期性备份。
+- 登录/注册/当前用户。
+- 讲稿生成、心理顾问、视频分析。
+- 历史记录和用户表达记忆。
+- 小程序静默登录和核心页面。
+- 管理端 Prompt、Provider、功能开关。
+- 支付/充值功能只在沙箱或小额真实订单验证。
 
-## 5. 后续建议
+## 6. 接手开发检查清单
 
-- 为 PostgreSQL 增加每日自动 dump，并保存到独立对象存储。
-- 为上传媒体文件增加对象存储生命周期和跨区域备份。
-- 如果需要自动部署，再单独增加 GitHub Actions，但不要把生产密钥写入仓库文件。
+- [ ] `README.md`、`docs/DEVELOPMENT.md`、`docs/USER_GUIDE.md` 已读。
+- [ ] GitHub 仓库可克隆。
+- [ ] `.env.example` / `backend/.env.example` 只有占位符。
+- [ ] `npm install && npm run build` 通过。
+- [ ] `backend` 依赖安装成功，`python -m compileall app` 通过。
+- [ ] 测试或已记录不可运行原因。
+- [ ] Web 生产静态目录与源码构建目录区分清楚。
+- [ ] 小程序发布需要微信开发者工具重新上传。
+- [ ] 数据库、上传文件、支付密钥有单独安全备份。

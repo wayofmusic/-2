@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "快速生成",
+  "backgroundColor": "#fff5e1",
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "page-banner": "/components/page-banner/page-banner"
+  }
+}

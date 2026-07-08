@@ -1,5 +1,6 @@
 <view class="container {{themeClass}}">
   <view class="hero">
+    <page-banner theme-class="{{themeClass}}" />
     <view class="hero-top">
       <view class="eyebrow">专家共创</view>
       <button class="mini-btn hero-history-btn" loading="{{historyLoading}}" bindtap="showHistory">历史对话</button>

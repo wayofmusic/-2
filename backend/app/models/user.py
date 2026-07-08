@@ -17,7 +17,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     wechat_openid: Mapped[str | None] = mapped_column(String(120), unique=True, index=True, nullable=True)
     wechat_unionid: Mapped[str | None] = mapped_column(String(120), index=True, nullable=True)
     wechat_session_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    points: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
+    points: Mapped[int] = mapped_column(Integer, default=199, nullable=False)
     credits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     tier: Mapped[str] = mapped_column(String(20), default="regular", nullable=False)
     vip_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -29,3 +29,4 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     chat_sessions = relationship("ChatSession", back_populates="user", cascade="all, delete-orphan")
+    memories = relationship("UserMemory", back_populates="user", cascade="all, delete-orphan")

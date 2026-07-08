@@ -4,6 +4,76 @@
   max-height: 720rpx;
 }
 
+.hero {
+  position: relative;
+  width: 100vw;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0 0 18rpx;
+  padding: 32rpx 52rpx 24rpx;
+  height: 318rpx;
+  overflow: hidden;
+  background: #fff5e1;
+  box-sizing: border-box;
+}
+
+.theme-dark .hero {
+  background: #0b0806;
+}
+
+.hero > view {
+  position: relative;
+  z-index: 2;
+}
+
+.hero .eyebrow,
+.hero .title,
+.hero .subtitle {
+  /* 浅色模式不加阴影 */
+}
+
+.theme-dark .hero .eyebrow,
+.theme-dark .hero .title,
+.theme-dark .hero .subtitle {
+  color: #fff3dc;
+}
+
+/* 平板适配：消息列表更高 */
+/* 平板适配：消息列表更高 */
+@media (min-width: 768px) {
+  .message-list {
+    max-height: 960rpx;
+  }
+}
+
+/* 超大屏适配：消息列表更高 */
+@media (min-width: 1024px) {
+  .message-list {
+    max-height: 1120rpx;
+  }
+}
+
+/* 超窄屏适配（21:9 等）：增加消息列表高度 */
+@media (max-aspect-ratio: 9/16) {
+  .message-list {
+    max-height: 860rpx;
+  }
+}
+
+/* 横屏适配：减少消息列表高度 */
+@media (orientation: landscape) {
+  .message-list {
+    max-height: 440rpx;
+  }
+}
+
+/* 平板横屏：适中高度 */
+@media (min-width: 768px) and (orientation: landscape) {
+  .message-list {
+    max-height: 560rpx;
+  }
+}
+
 .message-label {
   margin-bottom: 8rpx;
   font-size: 22rpx;
@@ -13,3 +83,18 @@
 }
 
 .theme-dark .message-label { color: #f0c96b; }
+
+/* ================== 演说页横屏适配 ================== */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero { height: auto !important; min-height: 0 !important; padding: 16rpx 24rpx !important; }
+  .hero .title { font-size: 32rpx !important; }
+  .hero .subtitle { display: none !important; }
+  .hero .eyebrow { font-size: 20rpx !important; }
+  .message-list { max-height: 380rpx !important; margin: 12rpx 0 !important; }
+  .message { padding: 14rpx 18rpx !important; }
+}
+
+@media (min-width: 768px) and (orientation: landscape) {
+  .hero { max-width: 1400rpx; margin: 0 auto 16rpx; }
+  .message-list { max-width: 1400rpx; margin-left: auto !important; margin-right: auto !important; }
+}

@@ -1,16 +1,16 @@
 <view class="container {{themeClass}}">
   <view class="hero">
+    <page-banner theme-class="{{themeClass}}" />
     <view class="hero-top">
-      <view class="eyebrow">自信实验室</view>
-      <button class="mini-btn hero-history-btn" loading="{{historyLoading}}" bindtap="showHistory">历史对话</button>
+      <view class="title">上台前，先稳住自己</view>
+      <button class="mini-btn hero-history-btn" loading="{{historyLoading}}" bindtap="showHistory">辅导历史</button>
     </view>
-    <view class="title">心理疏导</view>
-    <view class="subtitle">把上台前的紧张、恐惧和担心说出来，演说大师的心理顾问会陪你拆解压力，重建表达自信。</view>
   </view>
 
   <view class="card">
-    <view class="card-title">专属心理顾问</view>
-    <view class="card-desc">你可以描述即将到来的演讲、最担心的场景，或者身体上的紧张反应。</view>
+    <view class="question-row">
+      <view class="card-title">你最担心什么？</view>
+    </view>
 
     <scroll-view class="message-list" scroll-y="true" scroll-into-view="bottom-anchor">
       <view wx:for="{{messages}}" wx:key="index" class="message {{item.role === 'user' ? 'user' : 'assistant'}}">
@@ -38,7 +38,46 @@
       <view id="bottom-anchor"></view>
     </scroll-view>
 
-    <textarea class="textarea" placeholder="例如：我一想到上台就心跳很快，怕忘词..." value="{{input}}" bindinput="handleInput" maxlength="2000" />
-    <button class="primary-btn" loading="{{loading}}" disabled="{{!input || loading}}" bindtap="sendMessage">发送给顾问</button>
+    <textarea class="textarea" placeholder="此刻最真实的感受……" value="{{input}}" bindinput="handleInput" maxlength="2000" />
+    <button class="primary-btn {{(!input || loading) ? 'is-disabled' : ''}}" loading="{{loading}}" disabled="{{!input || loading}}" bindtap="sendMessage">开始咨询</button>
+  </view>
+
+  <!-- 历史记录管理面板 -->
+  <view wx:if="{{historyPanelVisible}}" class="hm-mask" catchtap="closeHistoryPanel">
+    <view class="hm-panel" catchtap="stopPropagation">
+      <view class="hm-head">
+        <view>
+          <view class="hm-title">辅导历史</view>
+          <view class="hm-subtitle">共 {{historyItems.length}} 条 · 可导出或删除</view>
+        </view>
+        <button class="hm-close" bindtap="closeHistoryPanel">×</button>
+      </view>
+      <view class="hm-toolbar">
+        <view class="hm-pill">保存每次信念辅导过程</view>
+        <button class="hm-refresh" loading="{{historyLoading}}" bindtap="loadHistory">刷新</button>
+      </view>
+      <scroll-view class="hm-list" scroll-y="true">
+        <view wx:if="{{!historyLoading && !historyItems.length}}" class="hm-empty">
+          <view class="hm-empty-icon">♡</view>
+          <view class="hm-empty-title">暂无辅导历史</view>
+          <view class="hm-empty-desc">完成一次对话后，会自动保存到这里</view>
+        </view>
+        <view wx:for="{{historyItems}}" wx:key="id" class="hm-card {{activeSessionId === item.id ? 'active' : ''}}">
+          <view class="hm-main" data-id="{{item.id}}" bindtap="openHistoryById">
+            <view class="hm-card-top">
+              <view class="hm-card-title">{{item.displayTitle}}</view>
+              <view class="hm-tag">{{item.messageCountText}}</view>
+            </view>
+            <view class="hm-summary">{{item.summary}}</view>
+            <view class="hm-meta"><text>{{item.updatedText}}</text><text>•</text><text>演说信念</text></view>
+          </view>
+          <view class="hm-actions">
+            <button class="hm-action primary" data-id="{{item.id}}" bindtap="openHistoryById">打开</button>
+            <button class="hm-action" data-id="{{item.id}}" loading="{{historyExportingId === item.id}}" bindtap="exportHistoryById">导出</button>
+            <button class="hm-action danger" data-id="{{item.id}}" loading="{{historyDeletingId === item.id}}" bindtap="deleteHistoryById">删除</button>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
   </view>
 </view>

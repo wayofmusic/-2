@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "心理疏导"
+  "navigationBarTitleText": "心理疏导",
+  "usingComponents": {
+    "page-banner": "/components/page-banner/page-banner"
+  }
 }

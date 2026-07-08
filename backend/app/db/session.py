@@ -43,6 +43,8 @@ def _ensure_user_wechat_columns() -> None:
     inspector = inspect(engine)
     columns = {column['name'] for column in inspector.get_columns('users')}
     statements: list[str] = []
+    if 'photo_url' not in columns:
+        statements.append("ALTER TABLE users ADD COLUMN photo_url VARCHAR(500)")
     if 'wechat_openid' not in columns:
         statements.append("ALTER TABLE users ADD COLUMN wechat_openid VARCHAR(120)")
         statements.append("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_wechat_openid ON users (wechat_openid)")
@@ -61,9 +63,23 @@ def _ensure_user_wechat_columns() -> None:
             conn.execute(text(statement))
 
 
+def _ensure_system_prompt_columns() -> None:
+    inspector = inspect(engine)
+    columns = {column['name'] for column in inspector.get_columns('system_prompts')}
+    statements: list[str] = []
+    if 'memory_extraction_prompt' not in columns:
+        statements.append("ALTER TABLE system_prompts ADD COLUMN memory_extraction_prompt TEXT")
+    if not statements:
+        return
+    with engine.begin() as conn:
+        for statement in statements:
+            conn.execute(text(statement))
+
+
 def init_db() -> None:
-    from app.models import chat, knowledge, media, payment, settings as setting_models, user  # noqa: F401
+    from app.models import chat, knowledge, media, memory, payment, settings as setting_models, user  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _ensure_ai_config_columns()
     _ensure_user_wechat_columns()
+    _ensure_system_prompt_columns()

@@ -15,8 +15,15 @@ Page({
     if (this.data.loading) return
     this.setData({ loading: true })
     doLogin()
-      .then(() => {
+      .then((result) => {
         wx.showToast({ title: '登录成功', icon: 'success' })
+        const user = result && result.user
+        const needsProfile = user && (!user.photoURL || !user.displayName || user.displayName === '微信用户')
+        if (needsProfile) {
+          wx.setStorageSync('speechpro_profile_prompt_pending', '1')
+          wx.switchTab({ url: '/pages/me/me' })
+          return
+        }
         wx.switchTab({ url: '/pages/index/index' })
       })
       .catch((err) => {

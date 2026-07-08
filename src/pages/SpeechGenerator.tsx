@@ -4,11 +4,11 @@ import { useUserStore } from "@/store/userStore";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { getPromptConfig } from "@/lib/ai";
-import { consumePoints, speechChat, speechFinalize } from "@/lib/api";
+import { fetchMe, speechChat, speechFinalize, speechChatStream, speechFinalizeStream } from "@/lib/api";
 import { toast } from "sonner";
 import { Loader2, PenTool, ClipboardCopy, MessageSquareText, Settings2, Send, Bot, User as UserIcon, Sparkles, Mic } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
-import { useSpeechRecognition } from "@/lib/useSpeech";
+import { useSpeechRecognition } from "@/lib/useSpeechXunfei";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { saveChatSession, ChatSession } from "@/lib/history";
 import { KnowledgeItem, fetchKnowledgeBase, injectKnowledge } from "@/lib/knowledge";
@@ -26,6 +26,7 @@ export default function SpeechGenerator() {
   const tokenCost = profile?.tier === 'vip' ? MEMBERSHIP_CONFIG.CHAT_COST_VIP : MEMBERSHIP_CONFIG.CHAT_COST_REGULAR;
   const [loading, setLoading] = useState(false);
   const [finalLoading, setFinalLoading] = useState(false);
+  const [lastRequestTime, setLastRequestTime] = useState(0); // 防抖：记录上次请求时间
   const [generatedScript, setGeneratedScript] = useState<string | null>(null);
 
   // Chat Mode State
@@ -34,7 +35,9 @@ export default function SpeechGenerator() {
   ]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState("");
-  const { isRecording, toggleRecording } = useSpeechRecognition((text) => setChatInput((prev) => prev + text));
+  const { isRecording, toggleRecording } = useSpeechRecognition((text) => {
+    setChatInput((prev) => prev + text);
+  });
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const [knowledgeList, setKnowledgeList] = useState<KnowledgeItem[]>([]);
   const [interviewPrompt, setInterviewPrompt] = useState("您是一位世界级的顶尖演讲教练与撰稿人。您的任务是通过对话引导用户，挖掘他们演讲背后的深层背景、情感连接、核心痛点和受众特征。在对话中：\n1. 每次只提1-2个关键问题，不要一次性问太多。\n2. 展现专业性，对用户的回答给出正向反馈或深度追问。\n3. 当您认为已经收集到足够的信息（主题、受众、目标、核心故事、预期时长）时，请主动提议为您生成正式讲稿。");
@@ -77,23 +80,48 @@ export default function SpeechGenerator() {
     e.preventDefault();
     if (!chatInput.trim() || loading) return;
 
+    // 防抖：限制 2 秒内只能发送一次请求
+    const now = Date.now();
+    if (now - lastRequestTime < 2000) {
+      toast.error('请求过于频繁，请稍后再试');
+      return;
+    }
+    setLastRequestTime(now);
+
     const userMsg = chatInput.trim();
     const nextMessages = [...messages, { role: 'user' as const, text: userMsg }];
     setMessages(nextMessages);
     setChatInput('');
     setLoading(true);
 
+    // 添加一个空的 AI 消息，用于流式更新
+    const aiMessageIndex = nextMessages.length;
+    setMessages([...nextMessages, { role: 'model' as const, text: '' }]);
+
     try {
       const promptConfig = await getPromptConfig();
       const sysInst = promptConfig.speech_interview_prompt || interviewPrompt;
       const payloadMsg = injectKnowledge(userMsg, knowledgeList, 'speech');
-      const response = await speechChat(
+      
+      // 使用流式 API
+      let accumulatedText = '';
+      for await (const chunk of speechChatStream(
         sysInst,
         messages.map((m) => ({ role: m.role === 'model' ? 'assistant' : m.role, content: m.text })),
         payloadMsg,
-      );
-      const finalMessages = [...nextMessages, { role: 'model' as const, text: response.text }];
+      )) {
+        accumulatedText += chunk;
+        // 实时更新 AI 消息
+        setMessages([...nextMessages, { role: 'model' as const, text: accumulatedText }]);
+      }
+
+      const updatedProfile = await fetchMe();
+      setProfile(updatedProfile);
+      setUser(updatedProfile);
+      
+      const finalMessages = [...nextMessages, { role: 'model' as const, text: accumulatedText }];
       setMessages(finalMessages);
+      
       if (user) {
         const title = finalMessages.length > 2 ? finalMessages[1].text.substring(0, 20) : userMsg.substring(0, 20);
         const id = await saveChatSession(user.uid, 'speech', sessionId, title || '新演说', finalMessages, { generatedScript });
@@ -102,6 +130,8 @@ export default function SpeechGenerator() {
     } catch (e: any) {
       console.error(e);
       toast.error(e?.message || '对话引擎连接失败');
+      // 移除空的 AI 消息
+      setMessages(nextMessages);
     } finally {
       setLoading(false);
     }
@@ -114,15 +144,22 @@ export default function SpeechGenerator() {
       return;
     }
 
+    // 防抖：限制 3 秒内只能生成一次讲稿
+    const now = Date.now();
+    if (now - lastRequestTime < 3000) {
+      toast.error('请求过于频繁，请稍后再试');
+      return;
+    }
+    setLastRequestTime(now);
+
     setLoading(true);
     setFinalLoading(true);
     setGeneratedScript('');
 
     try {
-      const updatedProfile = await consumePoints(tokenCost, tokenCost);
-      setProfile(updatedProfile);
-      setUser(updatedProfile);
-      toast('演说大师正在为您捕捉对话灵感...');
+      toast.loading('AI 正在生成讲稿，预计需要 30-60 秒，请耐心等待...', {
+        duration: 60000, // 显示 60 秒
+      });
 
       const chatHistoryStr = messages.map(m => `${m.role === 'user' ? '用户' : '教练'}: ${m.text}`).join('\n');
       let promptTemplate = '请扮演一位世界级的高管演说撰稿人。基于以下这段【演说教练与用户的对话记录】，提炼核心信息，并撰写一篇高质量的演讲稿。\n\n**对话记录**：\n{chatHistory}\n\n**要求**：\n1. 用纯中文输出，采用专业、优雅的排版（Markdown）。重点词句请使用 **加粗**。\n2. 包含一个抓人眼球的开场白（Hook）。\n3. 正文部分分成清晰的 3-4 个段落，每个段落带有一个核心小标题。\n4. 包含一个强有力的结尾，带有明确的 Call to Action (行动呼吁)。\n5. 在某些关键的长难句或情绪点，请用小括号给出（停顿指示或肢体语言建议）。';
@@ -132,15 +169,29 @@ export default function SpeechGenerator() {
       } catch (e) {}
 
       const finalPrompt = promptTemplate.replace(/{chatHistory}/g, chatHistoryStr);
-      const response = await speechFinalize(finalPrompt);
-      setGeneratedScript(response.text);
+      
+      // 使用流式 API
+      let accumulatedText = '';
+      for await (const chunk of speechFinalizeStream(finalPrompt)) {
+        accumulatedText += chunk;
+        // 实时更新讲稿
+        setGeneratedScript(accumulatedText);
+      }
+      
+      const updatedProfile = await fetchMe();
+      setProfile(updatedProfile);
+      setUser(updatedProfile);
+      
       if (user && sessionId) {
         const title = messages.length > 1 ? messages[1].text.substring(0, 20) : '新演说';
-        await saveChatSession(user.uid, 'speech', sessionId, title, messages, { generatedScript: response.text });
+        await saveChatSession(user.uid, 'speech', sessionId, title, messages, { generatedScript: accumulatedText });
       }
+      
+      toast.success('讲稿生成成功！');
     } catch (e) {
       console.error(e);
       toast.error('生成失败');
+      setGeneratedScript(null);
     } finally {
       setLoading(false);
       setFinalLoading(false);

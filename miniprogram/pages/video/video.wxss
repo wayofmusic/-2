@@ -1,12 +1,69 @@
-.video-hero { background: linear-gradient(135deg, #17120c 0%, #533b12 52%, #c3921c 100%); }
+.video-hero {
+  position: relative;
+  width: 100vw;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0 0 18rpx;
+  padding: 32rpx 52rpx 24rpx;
+  height: 318rpx;
+  overflow: hidden;
+  background: #fff5e1;
+  box-sizing: border-box;
+}
+
+.theme-dark .video-hero {
+  background: #0b0806;
+}
+
+.video-hero > view {
+  position: relative;
+  z-index: 2;
+}
+
+.video-hero .eyebrow,
+.video-hero .title,
+.video-hero .subtitle {
+  margin-top: 0;
+  line-height: 0.95; /* 双行挤 */
+}
+
+.theme-dark .video-hero .eyebrow,
+.theme-dark .video-hero .title,
+.theme-dark .video-hero .subtitle {
+  color: #fff3dc;
+}
+
+.video-title {
+  margin-top: 28rpx;
+  font-size: 39rpx;
+  line-height: 1.18;
+  letter-spacing: -1.2rpx;
+  color: #17120d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.theme-light .video-title {
+  color: #17120d;
+}
+.theme-dark .video-title {
+  color: #fff3dc;
+  text-shadow: 0 4rpx 14rpx rgba(0, 0, 0, 0.55);
+}
+.video-hero .subtitle {
+  margin-top: 18rpx;
+  font-size: 27rpx;
+  line-height: 1.62;
+}
 .points-card { border-left: 8rpx solid #b8860b; }
 .upload-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 18rpx; }
-.upload-actions .secondary-btn { margin-top: 24rpx; }
-.file-box { margin-top: 24rpx; padding: 24rpx; border-radius: 24rpx; background: #fffdf7; border: 1rpx dashed rgba(184,134,11,.34); display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.upload-actions .secondary-btn { margin-top: 22rpx; }
+.file-box { margin-top: 22rpx; padding: 22rpx; border-radius: 22rpx; background: #fffdf7; border: 1rpx dashed rgba(184,134,11,.34); display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .file-name { font-size: 30rpx; font-weight: 800; color: #2b2115; max-width: 430rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-meta { margin-top: 8rpx; color: #8a8172; font-size: 24rpx; }
 .mini-btn { margin: 0; padding: 0 22rpx; height: 58rpx; line-height: 58rpx; border-radius: 999rpx; background: rgba(184,134,11,.12); color: #7a5609; font-size: 24rpx; }
 .hero-history-btn { background: rgba(255,250,240,.16); color: #fffaf0; border: 1rpx solid rgba(255,250,240,.24); }
+.theme-light .hero-history-btn { background: rgba(184,134,11,.10); color: #7a5609; border-color: rgba(184,134,11,.16); }
 .report-head { display: flex; align-items: center; justify-content: space-between; }
 .report-card { overflow: hidden; }
 .report-body { margin-top: 24rpx; padding: 28rpx; border-radius: 28rpx; background: linear-gradient(180deg, #fffdfa 0%, #fff8ea 100%); border: 1rpx solid rgba(184,134,11,.16); color: #322719; font-size: 29rpx; line-height: 1.78; }
@@ -26,7 +83,10 @@
 .md-inline-em { color: #7a5609; font-style: normal; }
 .md-inline-code { margin: 0 4rpx; padding: 2rpx 8rpx; border-radius: 8rpx; background: rgba(0,0,0,.06); color: #7a5609; font-family: monospace; }
 
-.theme-dark .video-hero { background: linear-gradient(135deg, #070604 0%, #271b09 54%, #8f6509 100%); }
+@media (max-width: 360px) {
+  .video-title { font-size: 36rpx; letter-spacing: -1.6rpx; }
+}
+
 .theme-dark .file-box { background: #211a13; border-color: rgba(240,201,107,.28); }
 .theme-dark .file-name { color: #fff4dd; }
 .theme-dark .file-meta { color: #9f9482; }
@@ -40,3 +100,27 @@
 .theme-dark .md-quote { background: rgba(240,201,107,.10); border-left-color: #d5a226; color: #d8cbb6; }
 .theme-dark .md-hr { background: rgba(240,201,107,.20); }
 .theme-dark .md-inline-code { background: rgba(255,255,255,.08); }
+
+/* ================== 视频测评页横屏适配 ================== */
+@media (orientation: landscape) and (max-height: 500px) {
+  .video-hero { height: auto !important; min-height: 0 !important; padding: 16rpx 24rpx !important; }
+  .video-title { font-size: 32rpx !important; }
+  .video-hero .subtitle { display: none !important; }
+  .upload-actions { gap: 12rpx !important; }
+  .upload-actions .secondary-btn { margin-top: 14rpx !important; height: 72rpx !important; line-height: 72rpx !important; font-size: 26rpx !important; }
+  .file-box { margin-top: 14rpx !important; padding: 16rpx !important; }
+  .file-name { font-size: 26rpx !important; }
+  .report-body { padding: 18rpx !important; font-size: 26rpx !important; }
+  .md-h1 { font-size: 32rpx !important; }
+  .md-h2 { font-size: 28rpx !important; }
+  .md-h3 { font-size: 26rpx !important; }
+  .md-p { font-size: 26rpx !important; }
+  .points-card { padding: 16rpx !important; }
+}
+
+@media (min-width: 768px) and (orientation: landscape) {
+  .video-hero { max-width: 1400rpx; margin: 0 auto 16rpx; }
+  .upload-actions { grid-template-columns: repeat(4, 1fr); max-width: 1400rpx; }
+  .file-box { max-width: 1400rpx; }
+  .report-card { max-width: 1400rpx; }
+}

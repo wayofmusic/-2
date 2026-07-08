@@ -19,6 +19,106 @@
 .hero-checkin-btn { margin-top: 22rpx; height: 72rpx; line-height: 72rpx; border-radius: 999rpx; background: rgba(255,250,240,.18); color: #fffaf0; border: 1rpx solid rgba(255,250,240,.24); font-size: 27rpx; font-weight: 800; }
 .hero-checkin-btn[disabled] { background: rgba(255,250,240,.12); color: rgba(255,250,240,.7); }
 
+/* 签到奖励弹窗 */
+.checkin-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(21, 18, 11, 0.55);
+  backdrop-filter: blur(6rpx);
+}
+
+.checkin-modal {
+  position: relative;
+  width: 560rpx;
+  padding: 60rpx 48rpx 44rpx;
+  border-radius: 36rpx;
+  background: linear-gradient(180deg, #fff7df 0%, #fffaf0 100%);
+  border: 1rpx solid rgba(184, 134, 11, 0.22);
+  box-shadow: 0 24rpx 60rpx rgba(55, 38, 15, 0.22);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.theme-dark .checkin-modal {
+  background: linear-gradient(180deg, #1f1610 0%, #15110b 100%);
+  border-color: rgba(240, 201, 107, 0.22);
+  box-shadow: 0 24rpx 60rpx rgba(0, 0, 0, 0.55);
+}
+
+.checkin-spark {
+  font-size: 64rpx;
+  color: #b8860b;
+  line-height: 1;
+  text-shadow: 0 4rpx 16rpx rgba(184, 134, 11, 0.4);
+}
+
+.theme-dark .checkin-spark {
+  color: #f0c96b;
+  text-shadow: 0 4rpx 16rpx rgba(240, 201, 107, 0.5);
+}
+
+.checkin-title {
+  margin-top: 18rpx;
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #2b2115;
+  letter-spacing: 1rpx;
+}
+
+.theme-dark .checkin-title { color: #fff3dc; }
+
+.checkin-reward {
+  margin-top: 28rpx;
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #b8860b;
+}
+
+.theme-dark .checkin-reward { color: #f0c96b; }
+
+.checkin-points {
+  font-size: 88rpx;
+  font-weight: 900;
+  margin: 0 8rpx;
+}
+
+.checkin-desc {
+  margin-top: 14rpx;
+  font-size: 25rpx;
+  color: #8a8172;
+}
+
+.theme-dark .checkin-desc { color: #b7aa96; }
+
+.checkin-btn {
+  margin-top: 38rpx;
+  height: 84rpx;
+  line-height: 84rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #f0c45a 0%, #d49a08 100%);
+  color: #1f160c;
+  font-size: 28rpx;
+  font-weight: 800;
+  border: none;
+  box-shadow: 0 8rpx 22rpx rgba(184, 134, 11, 0.28);
+}
+
+.checkin-btn::after { border: none; }
+
+.checkin-close {
+  margin-top: 22rpx;
+  font-size: 26rpx;
+  color: #8a8172;
+  text-decoration: underline;
+  text-underline-offset: 6rpx;
+}
+
+.theme-dark .checkin-close { color: #b7aa96; }
+
 .theme-dark .section-title { color: #fff4dd; }
 .theme-dark .feature-card { background: #19140f; border-color: rgba(240,201,107,.16); box-shadow: 0 12rpx 34rpx rgba(0,0,0,.22); }
 .theme-dark .feature-card.gold { background: linear-gradient(135deg, #21170b 0%, #19140f 100%); border-color: rgba(240,201,107,.26); }
@@ -26,3 +126,25 @@
 .theme-dark .feature-title { color: #fff4dd; }
 .theme-dark .feature-desc { color: #b7aa96; }
 .theme-dark .arrow { color: #f0c96b; }
+
+/* ================== 首页横屏适配 ================== */
+@media (orientation: landscape) and (max-height: 500px) {
+  .home-page { padding-bottom: 24rpx; }
+  /* 核心功能 3 列横排 */
+  .feature-list { flex-direction: row !important; gap: 16rpx !important; }
+  .feature-card { flex: 1; padding: 18rpx 20rpx !important; }
+  .feature-title { font-size: 28rpx !important; }
+  .feature-desc { font-size: 22rpx !important; line-height: 1.35 !important; }
+  .feature-icon { width: 60rpx !important; height: 60rpx !important; font-size: 32rpx !important; }
+  .arrow { font-size: 38rpx !important; }
+  .login-card { padding: 20rpx !important; }
+  .login-card .card-desc { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
+/* iPad 横屏：首页用单列居中 */
+@media (min-width: 768px) and (orientation: landscape) {
+  .home-page { max-width: 1200rpx; margin: 0 auto; }
+  .hero { max-width: 1200rpx; }
+  .feature-list { flex-direction: row; gap: 24rpx; }
+  .feature-card { flex: 1; }
+}

@@ -1,5 +1,6 @@
 const { ensureLogin, logout } = require('../../utils/auth')
-const { fetchMe, updateProfile, updatePassword } = require('../../utils/api')
+const { fetchMe, updateProfile, updatePassword, uploadAvatar, fetchAppFeatures } = require('../../utils/api')
+const { applyChromeTheme } = require('../../utils/theme')
 
 Page({
   data: {
@@ -8,7 +9,8 @@ Page({
     refreshing: false,
     savingProfile: false,
     savingPassword: false,
-    profileForm: { display_name: '', email: '', phone: '' },
+    activeAccountSheet: '',
+    profileForm: { display_name: '', email: '', phone: '', avatarTempPath: '', avatarPreview: '' },
     passwordForm: { current_password: '', new_password: '' },
     themeOptions: [
       { value: 'system', label: '跟随系统' },
@@ -16,14 +18,34 @@ Page({
       { value: 'dark', label: '深色' }
     ],
     themeMode: 'system',
-    themeModeLabel: '跟随系统'
+    themeModeLabel: '跟随系统',
+    wechatPayEnabled: false,
+    checkinEnabled: false
   },
 
   onShow() {
     const app = getApp()
     if (app.getThemeState) this.setData(app.getThemeState())
-    if (app.globalData.user) this.applyUser(app.globalData.user)
-    else ensureLogin().then(({ user }) => this.applyUser(user)).catch(() => this.setData({ user: null }))
+    if (app.getThemeState) {
+      applyChromeTheme(app.getThemeState().activeTheme || 'light')
+    } else {
+      applyChromeTheme('light')
+    }
+    fetchAppFeatures().then((features) => {
+      this.setData({
+        wechatPayEnabled: !!features.wechat_pay_enabled,
+        checkinEnabled: !!features.checkin_enabled
+      })
+    }).catch(() => this.setData({ wechatPayEnabled: false, checkinEnabled: false }))
+    if (app.globalData.user) {
+      this.applyUser(app.globalData.user)
+      this.openProfilePromptIfNeeded(app.globalData.user)
+    } else {
+      ensureLogin().then(({ user }) => {
+        this.applyUser(user)
+        this.openProfilePromptIfNeeded(user)
+      }).catch(() => this.setData({ user: null }))
+    }
   },
 
   applyUser(user) {
@@ -34,7 +56,9 @@ Page({
       profileForm: {
         display_name: user && user.displayName !== '微信用户' ? user.displayName : '',
         email: visibleEmail,
-        phone: user ? (user.phone || '') : ''
+        phone: user ? (user.phone || '') : '',
+        avatarTempPath: '',
+        avatarPreview: user ? (user.photoURL || '') : ''
       }
     })
   },
@@ -55,20 +79,56 @@ Page({
     this.setData({ [`profileForm.${field}`]: e.detail.value })
   },
 
+  onChooseAvatar(e) {
+    const avatarUrl = e.detail && e.detail.avatarUrl
+    if (!avatarUrl) return
+    this.setData({
+      'profileForm.avatarTempPath': avatarUrl,
+      'profileForm.avatarPreview': avatarUrl
+    })
+  },
+
+  openProfilePromptIfNeeded(user) {
+    const pending = wx.getStorageSync('speechpro_profile_prompt_pending')
+    if (!pending || !user) return
+    wx.removeStorageSync('speechpro_profile_prompt_pending')
+    const needsProfile = !user.photoURL || !user.displayName || user.displayName === '微信用户'
+    if (needsProfile) {
+      this.setData({ activeAccountSheet: 'profile' })
+    }
+  },
+
+  openAccountSheet(e) {
+    const sheet = e.currentTarget.dataset.sheet
+    this.setData({ activeAccountSheet: sheet })
+  },
+
+  closeAccountSheet() {
+    if (this.data.savingProfile || this.data.savingPassword) return
+    this.setData({ activeAccountSheet: '' })
+  },
+
+  noop() {},
+
   saveProfile() {
     const form = this.data.profileForm
     const payload = {}
     if (form.display_name) payload.display_name = form.display_name.trim()
     if (form.email) payload.email = form.email.trim()
     if (form.phone) payload.phone = form.phone.trim()
-    if (!payload.display_name && !payload.email && !payload.phone) {
+    if (!payload.display_name && !payload.email && !payload.phone && !form.avatarTempPath) {
       wx.showToast({ title: '请先填写资料', icon: 'none' })
       return
     }
     this.setData({ savingProfile: true })
-    updateProfile(payload).then((user) => {
+    const uploadTask = form.avatarTempPath ? uploadAvatar(form.avatarTempPath) : Promise.resolve(null)
+    uploadTask.then((avatarUser) => {
+      if (!Object.keys(payload).length) return avatarUser || this.data.user
+      return updateProfile(payload)
+    }).then((user) => {
       getApp().globalData.user = user
       this.applyUser(user)
+      this.setData({ activeAccountSheet: '' })
       wx.showToast({ title: '资料已保存', icon: 'success' })
     }).catch((err) => wx.showModal({ title: '保存失败', content: err.message || '请稍后重试', showCancel: false }))
       .finally(() => this.setData({ savingProfile: false }))
@@ -89,15 +149,26 @@ Page({
     if (form.current_password) payload.current_password = form.current_password
     this.setData({ savingPassword: true })
     updatePassword(payload).then(() => {
-      this.setData({ passwordForm: { current_password: '', new_password: '' } })
+      this.setData({
+        passwordForm: { current_password: '', new_password: '' },
+        activeAccountSheet: ''
+      })
       wx.showToast({ title: '密码已设置', icon: 'success' })
     }).catch((err) => wx.showModal({ title: '设置失败', content: err.message || '微信首次设置密码无需旧密码；普通账号需要填写旧密码。', showCancel: false }))
       .finally(() => this.setData({ savingPassword: false }))
   },
 
-  goLogin() { wx.navigateTo({ url: '/pages/login/login' }) },
+  goLogin() {
+ ensureLogin().then(({ user }) => this.setData({ user })).catch(() => {
+ wx.showToast({ title: '登录失败，请稍后重试', icon: 'none' })
+ })
+ },
 
-  goPricing() { wx.navigateTo({ url: '/pages/pricing/pricing' }) },
+ goCheckin() { wx.navigateTo({ url: '/pages/checkin/checkin' }) },
+
+ goMemory() { wx.navigateTo({ url: '/pages/memory/memory' }) },
+
+ goPricing() { wx.navigateTo({ url: '/pages/pricing/pricing' }) },
 
   switchThemeMode(e) {
     const mode = e.currentTarget.dataset.mode

@@ -6,11 +6,35 @@ coverage/
 *.log
 .env*
 !.env.example
+!backend/.env.example
 backend/.venv/
+.venv/
 __pycache__/
 **/__pycache__/
 *.py[cod]
 .pytest_cache/
 backend/.pytest_cache/
 backend/*.db
+*.sqlite
+*.sqlite3
+*.db
+
+# Runtime uploads/static user content
+backend/static/avatars/
+backend/static/uploads/
+backend/uploads/
+/uploads/
+/backups/
+
+# WeChat Developer Tools local/private state
 miniprogram/project.private.config.json
+miniprogram/miniprogram_npm/
+
+# Generated frontend assets
+/var/www/
+
+# Secrets / certificates
+*.pem
+*.key
+*.p12
+*.pfx

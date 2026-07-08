@@ -48,10 +48,44 @@ export default function VideoAnalysis() {
   const [directUploadEnabled, setDirectUploadEnabled] = useState(false);
   const [flowStatus, setFlowStatus] = useState<string>('');
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
 
   const [file, setFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const analysisTimerRef = useRef<number | null>(null);
+
+  const stopAnalysisProgress = () => {
+    if (analysisTimerRef.current !== null) {
+      window.clearInterval(analysisTimerRef.current);
+      analysisTimerRef.current = null;
+    }
+  };
+
+  const startAnalysisProgress = () => {
+    stopAnalysisProgress();
+    const startedAt = Date.now();
+    setAnalysisProgress(62);
+    setFlowStatus('专家正在解析音视频内容...');
+    analysisTimerRef.current = window.setInterval(() => {
+      const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
+      setAnalysisProgress((current) => {
+        if (current >= 95) return current;
+        const next = current + (current < 80 ? 2 : 1);
+        return Math.min(95, next);
+      });
+
+      if (elapsedSeconds < 20) {
+        setFlowStatus('专家正在解析音视频内容...');
+      } else if (elapsedSeconds < 45) {
+        setFlowStatus('正在提取表达亮点与改进空间...');
+      } else if (elapsedSeconds < 90) {
+        setFlowStatus('正在整理深度评测报告，请继续等待...');
+      } else {
+        setFlowStatus('报告仍在生成中，大文件可能需要 1-3 分钟...');
+      }
+    }, 2000);
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -66,6 +100,7 @@ export default function VideoAnalysis() {
       });
     return () => {
       mounted = false;
+      stopAnalysisProgress();
     };
   }, []);
 
@@ -100,6 +135,8 @@ export default function VideoAnalysis() {
     setFile(null);
     setFlowStatus('');
     setUploadProgress(0);
+    setAnalysisProgress(0);
+    stopAnalysisProgress();
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
@@ -116,6 +153,8 @@ export default function VideoAnalysis() {
     setReport(modelMessage?.text || null);
     setFlowStatus('');
     setUploadProgress(0);
+    setAnalysisProgress(0);
+    stopAnalysisProgress();
     setFile(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
     const main = document.querySelector('main');
@@ -127,6 +166,8 @@ export default function VideoAnalysis() {
     setReport(null);
     setFlowStatus('');
     setUploadProgress(0);
+    setAnalysisProgress(0);
+    stopAnalysisProgress();
     setFile(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -149,6 +190,7 @@ export default function VideoAnalysis() {
     setLoading(true);
     setReport(null);
     setUploadProgress(0);
+    setAnalysisProgress(5);
     setFlowStatus(directUploadEnabled ? '准备上传中...' : '正在上传并分析...');
     const toastId = toast.loading(directUploadEnabled ? '正在准备直传加速链路，请勿刷新页面...' : '正在将您的媒体文件传输至云端处理器，请勿刷新页面...');
 
@@ -171,17 +213,26 @@ export default function VideoAnalysis() {
       let response: { text: string };
       if (directUploadEnabled) {
         setFlowStatus('正在创建上传通道...');
+        setAnalysisProgress(10);
         const uploadInit = await initMediaUpload(file);
         setFlowStatus('uploading');
-        const etag = await uploadFileToSignedUrl(uploadInit.upload_url, file, uploadInit.required_headers, setUploadProgress);
+        setAnalysisProgress(18);
+        const etag = await uploadFileToSignedUrl(uploadInit.upload_url, file, uploadInit.required_headers, (progress) => {
+          setUploadProgress(progress);
+          setAnalysisProgress(Math.min(58, 18 + Math.round(progress * 0.4)));
+        });
         setFlowStatus('正在确认上传结果...');
+        setAnalysisProgress(60);
         await completeMediaUpload(uploadInit.upload_id, etag);
-        setFlowStatus('模型分析中，请稍候...');
+        startAnalysisProgress();
         response = await analyzeUploadedMedia(uploadInit.upload_id, dynamicPrompt);
       } else {
+        startAnalysisProgress();
         response = await videoAnalysis(dynamicPrompt, file);
       }
 
+      stopAnalysisProgress();
+      setAnalysisProgress(100);
       const updatedProfile = await fetchMe();
       setProfile(updatedProfile);
       setUser(updatedProfile);
@@ -203,6 +254,7 @@ export default function VideoAnalysis() {
       toast.success('深度分析完成！', { id: toastId });
     } catch (e: any) {
       console.error(e);
+      stopAnalysisProgress();
       setFlowStatus('分析失败');
       toast.error(`分析过程中发生错误: ${e.message || '未知错误'}`, { id: toastId });
     } finally {
@@ -257,6 +309,24 @@ export default function VideoAnalysis() {
                 ) : null}
                 {flowStatus && flowStatus !== 'uploading' ? (
                   <p className="text-sm text-primary mt-2">{flowStatus}</p>
+                ) : null}
+                {loading ? (
+                  <div className="mt-4 w-[280px] max-w-[78vw] text-left">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all duration-700 ease-out"
+                        style={{ width: `${analysisProgress}%` }}
+                      />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>上传校验</span>
+                      <span>专家分析</span>
+                      <span>生成报告</span>
+                    </div>
+                    <p className="mt-2 text-center text-xs text-muted-foreground">
+                      当前进度约 {analysisProgress}% · 分析期间请勿刷新或关闭页面
+                    </p>
+                  </div>
                 ) : null}
                 {directUploadEnabled ? (
                   <p className="text-xs text-muted-foreground mt-2">已启用直传加速：大文件将先上传到对象存储，再发起分析。</p>

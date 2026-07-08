@@ -7,3 +7,7 @@
 }
 
 .theme-dark.login-page .tip { color: #9f9482; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .login-page .tip { margin-top: 14rpx; font-size: 22rpx; }
+}

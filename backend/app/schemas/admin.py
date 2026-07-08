@@ -17,6 +17,16 @@ class SystemPromptPayload(BaseModel):
     speech_generator_chat_prompt: str | None = None
     speech_interview_prompt: str | None = None
     psychology_prompt: str | None = None
+    memory_extraction_prompt: str | None = None
+
+
+class FeatureFlagsPayload(BaseModel):
+    wechat_pay_enabled: bool = False
+    checkin_enabled: bool = False
+
+
+class FeatureFlagPayload(BaseModel):
+    enabled: bool
 
 
 class AIConfigPayload(BaseModel):

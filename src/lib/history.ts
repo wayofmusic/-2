@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPatch } from './api';
+import { apiGet, apiPost, apiPatch, apiDelete } from './api';
 
 export interface ChatMessage {
   role: 'user' | 'model' | 'assistant' | 'system';
@@ -55,4 +55,8 @@ export const saveChatSession = async (_userId: string, type: string, sessionId: 
 export const getChatHistory = async (_userId: string, type: string): Promise<ChatSession[]> => {
   const sessions = await apiGet<RawChatSession[]>(`/api/history/${type}`);
   return sessions.map(mapSession);
+};
+
+export const deleteChatSession = async (type: string, sessionId: string): Promise<void> => {
+  await apiDelete<{ ok: boolean }>(`/api/history/${type}/${sessionId}`);
 };

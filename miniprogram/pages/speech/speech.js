@@ -1,6 +1,7 @@
 const { ensureLogin } = require('../../utils/auth')
-const { speechChatStream, speechFinalizeStream, listHistory, createHistory, updateHistory } = require('../../utils/api')
+const { speechChatStream, speechFinalizeStream, listHistory, createHistory, updateHistory, fetchMe } = require('../../utils/api')
 const { markdownToBlocks, messageWithMarkdown } = require('../../utils/markdown')
+const { applyChromeTheme } = require('../../utils/theme')
 
 const INTERVIEW_PROMPT = '您是一位资深演说训练专家与中文撰稿顾问。请通过对话引导用户，挖掘演讲主题、受众、目标、核心故事和预期时长。每次只问1-2个关键问题，回答要专业、温暖、简洁，像真人专家在做一对一咨询，不要提到AI、模型或机器人。'
 const WELCOME_TEXT = '您好，我是您的专属演说专家。请先告诉我：这次演讲的主题是什么？听众是谁？你希望他们听完后产生什么行动？'
@@ -47,10 +48,15 @@ Page({
   onShow() {
     const app = getApp()
     if (app.getThemeState) this.setData(app.getThemeState())
+    if (app.getThemeState) {
+      applyChromeTheme(app.getThemeState().activeTheme || 'light')
+    } else {
+      applyChromeTheme('light')
+    }
     if (!this.data.chatLoading && !this.data.finalLoading) this.newSession()
     ensureLogin().then(() => this.loadHistory()).catch(() => {
-      wx.navigateTo({ url: '/pages/login/login' })
-    })
+ wx.showToast({ title: '登录失败，请稍后重试', icon: 'none' })
+ })
   },
 
   handleInput(e) {
@@ -137,6 +143,7 @@ Page({
     )
       .then((res) => {
         updateAssistant(res.text || '我已经收到，请继续补充。')
+        fetchMe().then((user) => { getApp().globalData.user = user }).catch(() => null)
         this.persistHistory(this.data.messages, { generatedScript: this.data.generatedScript || '' })
       })
       .catch((err) => {
@@ -161,6 +168,7 @@ Page({
     speechFinalizeStream(prompt, (_chunk, fullText) => updateScript(fullText))
       .then((res) => {
         updateScript(res.text || '')
+        fetchMe().then((user) => { getApp().globalData.user = user }).catch(() => null)
         this.persistHistory(this.data.messages, { generatedScript: res.text || this.data.generatedScript || '' })
         wx.showToast({ title: '已生成', icon: 'success' })
       })

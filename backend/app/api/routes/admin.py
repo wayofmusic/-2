@@ -8,9 +8,9 @@ from app.api.deps import require_admin
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.knowledge import KnowledgeItem
-from app.models.settings import AIProviderConfig, SystemPrompt
+from app.models.settings import AIProviderConfig, FeatureFlag, SystemPrompt
 from app.models.user import User
-from app.schemas.admin import AIConfigPayload, AIConfigTestPayload, AIConfigTestResult, AdminBootstrapPayload, AdminUserUpdate, KnowledgeItemPayload, KnowledgeItemPublic, SystemPromptPayload
+from app.schemas.admin import AIConfigPayload, AIConfigTestPayload, AIConfigTestResult, AdminBootstrapPayload, AdminUserUpdate, FeatureFlagPayload, FeatureFlagsPayload, KnowledgeItemPayload, KnowledgeItemPublic, SystemPromptPayload
 from app.schemas.user import UserPublic
 from app.services.admin_ai_config import build_admin_ai_config_response, test_ai_config
 
@@ -35,6 +35,16 @@ def _get_or_create_ai_config(db: Session) -> AIProviderConfig:
         db.commit()
         db.refresh(config)
     return config
+
+
+def _get_or_create_feature_flag(db: Session, key: str, *, default: bool = False, description: str = '') -> FeatureFlag:
+    flag = db.get(FeatureFlag, key)
+    if not flag:
+        flag = FeatureFlag(key=key, enabled=default, description=description)
+        db.add(flag)
+        db.commit()
+        db.refresh(flag)
+    return flag
 
 
 @router.post("/bootstrap-admin", response_model=UserPublic)
@@ -99,6 +109,72 @@ def delete_user(
     db.delete(user)
     db.commit()
     return None
+
+
+@router.get("/features", response_model=FeatureFlagsPayload)
+def get_features(_: User = Depends(require_admin), db: Session = Depends(get_db)) -> FeatureFlagsPayload:
+    wechat_pay = _get_or_create_feature_flag(
+        db,
+        'wechat_pay_enabled',
+        default=False,
+        description='控制微信小程序 VIP/积分充值与微信支付入口是否显示',
+    )
+    checkin = _get_or_create_feature_flag(
+        db,
+        'checkin_enabled',
+        default=False,
+        description='控制小程序「我的」页签到入口与每日打卡奖励是否启用',
+    )
+    return FeatureFlagsPayload(
+        wechat_pay_enabled=wechat_pay.enabled,
+        checkin_enabled=checkin.enabled,
+    )
+
+
+@router.put("/features/wechat-pay", response_model=FeatureFlagsPayload)
+def put_wechat_pay_feature(
+    payload: FeatureFlagPayload,
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> FeatureFlagsPayload:
+    flag = _get_or_create_feature_flag(
+        db,
+        'wechat_pay_enabled',
+        default=False,
+        description='控制微信小程序 VIP/积分充值与微信支付入口是否显示',
+    )
+    flag.enabled = payload.enabled
+    db.add(flag)
+    db.commit()
+    db.refresh(flag)
+    checkin = db.get(FeatureFlag, 'checkin_enabled')
+    return FeatureFlagsPayload(
+        wechat_pay_enabled=flag.enabled,
+        checkin_enabled=bool(checkin.enabled) if checkin else False,
+    )
+
+
+@router.put("/features/checkin", response_model=FeatureFlagsPayload)
+def put_checkin_feature(
+    payload: FeatureFlagPayload,
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> FeatureFlagsPayload:
+    flag = _get_or_create_feature_flag(
+        db,
+        'checkin_enabled',
+        default=False,
+        description='控制小程序「我的」页签到入口与每日打卡奖励是否启用',
+    )
+    flag.enabled = payload.enabled
+    db.add(flag)
+    db.commit()
+    db.refresh(flag)
+    wechat_pay = db.get(FeatureFlag, 'wechat_pay_enabled')
+    return FeatureFlagsPayload(
+        wechat_pay_enabled=bool(wechat_pay.enabled) if wechat_pay else False,
+        checkin_enabled=flag.enabled,
+    )
 
 
 @router.get("/prompts", response_model=SystemPromptPayload)

@@ -1,6 +1,8 @@
 const { ensureLogin } = require('../../utils/auth')
-const { analyzeMediaFile, fetchMe, listHistory, createHistory } = require('../../utils/api')
+const { analyzeMediaFile, fetchMe, listHistory, createHistory, deleteHistory } = require('../../utils/api')
 const { markdownToBlocks } = require('../../utils/markdown')
+const { applyChromeTheme } = require('../../utils/theme')
+const { decorateReportSession, buildReportExportText } = require('../../utils/history-manager')
 
 const DEFAULT_PROMPT = `你是一位专业的演讲表达教练。请分析这段演讲视频/音频，并用中文输出结构化报告：
 1. 内容核心摘要
@@ -23,6 +25,9 @@ Page({
     loading: false,
     historyLoading: false,
     historyItems: [],
+    historyPanelVisible: false,
+    historyExportingId: '',
+    historyDeletingId: '',
     report: '',
     reportBlocks: [],
     prompt: DEFAULT_PROMPT
@@ -31,6 +36,11 @@ Page({
   onShow() {
     const app = getApp()
     if (app.getThemeState) this.setData(app.getThemeState())
+    if (app.getThemeState) {
+      applyChromeTheme(app.getThemeState().activeTheme || 'light')
+    } else {
+      applyChromeTheme('light')
+    }
     if (!this.data.loading) this.setData({ file: null, report: '', reportBlocks: [] })
     if (app.globalData.user) {
       this.setData({ user: app.globalData.user })
@@ -43,21 +53,59 @@ Page({
   loadHistory() {
     this.setData({ historyLoading: true })
     return listHistory('video-analysis')
-      .then((historyItems) => this.setData({ historyItems }))
+      .then((historyItems) => this.setData({ historyItems: (historyItems || []).map(decorateReportSession) }))
       .catch(() => null)
       .finally(() => this.setData({ historyLoading: false }))
   },
 
   showHistory() {
-    if (!this.data.historyItems.length) {
-      wx.showToast({ title: '暂无测评历史', icon: 'none' })
-      return
-    }
-    wx.showActionSheet({
-      itemList: this.data.historyItems.slice(0, 6).map((item) => item.title || '未命名测评'),
+    this.setData({ historyPanelVisible: true })
+    if (!this.data.historyItems.length && !this.data.historyLoading) this.loadHistory()
+  },
+
+  closeHistoryPanel() { this.setData({ historyPanelVisible: false }) },
+  stopPropagation() {},
+  findHistoryById(id) { return (this.data.historyItems || []).find((item) => item.id === id) },
+
+  openHistoryById(e) {
+    const session = this.findHistoryById(e.currentTarget.dataset.id)
+    if (!session) return
+    this.openHistory(session)
+    this.closeHistoryPanel()
+  },
+
+  exportHistoryById(e) {
+    const session = this.findHistoryById(e.currentTarget.dataset.id)
+    if (!session) return
+    this.setData({ historyExportingId: session.id })
+    wx.setClipboardData({
+      data: buildReportExportText(session, '专家点评报告'),
+      success: () => wx.showToast({ title: '已复制完整报告', icon: 'success' }),
+      fail: () => wx.showToast({ title: '导出失败，请重试', icon: 'none' }),
+      complete: () => this.setData({ historyExportingId: '' })
+    })
+  },
+
+  deleteHistoryById(e) {
+    const session = this.findHistoryById(e.currentTarget.dataset.id)
+    if (!session || this.data.historyDeletingId) return
+    wx.showModal({
+      title: '删除历史报告？',
+      content: '删除后不可恢复。',
+      confirmText: '删除',
+      confirmColor: '#d84a3a',
       success: (res) => {
-        const session = this.data.historyItems[res.tapIndex]
-        if (session) this.openHistory(session)
+        if (!res.confirm) return
+        this.setData({ historyDeletingId: session.id })
+        deleteHistory('video-analysis', session.id)
+          .then(() => {
+            this.setData({ historyItems: (this.data.historyItems || []).filter((item) => item.id !== session.id), historyDeletingId: '' })
+            wx.showToast({ title: '已删除', icon: 'success' })
+          })
+          .catch((err) => {
+            this.setData({ historyDeletingId: '' })
+            wx.showToast({ title: err.message || '删除失败', icon: 'none' })
+          })
       }
     })
   },
@@ -126,7 +174,13 @@ Page({
   },
 
   startAnalyze() {
-    if (!this.data.user) { wx.navigateTo({ url: '/pages/login/login' }); return }
+    if (!this.data.user) {
+ ensureLogin().then(({ user }) => {
+ this.setData({ user })
+ this.startAnalyze()
+ }).catch(() => wx.showToast({ title: '登录失败，请稍后重试', icon: 'none' }))
+ return
+ }
     if (!this.data.file) { wx.showToast({ title: '请先选择文件', icon: 'none' }); return }
     if (this.data.file.size > 200 * 1024 * 1024) { wx.showToast({ title: '文件不能超过 200MB', icon: 'none' }); return }
     this.setData({ loading: true, report: '', reportBlocks: [] })

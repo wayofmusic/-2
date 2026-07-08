@@ -6,14 +6,14 @@ import { Input } from "@/components/ui/Input";
 import { Send, Bot, User as UserIcon, Mic } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import { getPromptConfig } from "@/lib/ai";
-import { useSpeechRecognition } from "@/lib/useSpeech";
+import { useSpeechRecognition } from "@/lib/useSpeechXunfei";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { saveChatSession, ChatSession } from "@/lib/history";
 import { KnowledgeItem, fetchKnowledgeBase, injectKnowledge } from "@/lib/knowledge";
 import { useUserStore } from "@/store/userStore";
 import { MEMBERSHIP_CONFIG } from "@/constants/membership";
 import { toast } from "sonner";
-import { consumePoints, psychologyChat } from "@/lib/api";
+import { fetchMe, psychologyChat } from "@/lib/api";
 
 interface Message {
   role: "user" | "model" | "assistant" | "system";
@@ -29,7 +29,9 @@ export default function Psychology() {
   ]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [input, setInput] = useState("");
-  const { isRecording, toggleRecording } = useSpeechRecognition((text) => setInput((prev) => prev + text));
+  const { isRecording, toggleRecording } = useSpeechRecognition((text) => {
+    setInput((prev) => prev + text);
+  });
   const [loading, setLoading] = useState(false);
   const endOfMessagesRef = useRef<HTMLDivElement>(null);
   const [knowledgeList, setKnowledgeList] = useState<KnowledgeItem[]>([]);
@@ -72,15 +74,15 @@ export default function Psychology() {
     setLoading(true);
 
     try {
-      const updatedProfile = await consumePoints(tokenCost, tokenCost);
-      setProfile(updatedProfile);
-      setUser(updatedProfile);
       const payloadMsg = injectKnowledge(userMsg, knowledgeList, 'psychology');
       const response = await psychologyChat(
         systemInstruction,
         messages.map((m) => ({ role: m.role === 'model' ? 'assistant' : m.role, content: m.text })),
         payloadMsg,
       );
+      const updatedProfile = await fetchMe();
+      setProfile(updatedProfile);
+      setUser(updatedProfile);
       const finalMessages = [...nextMessages, { role: 'model' as const, text: response.text }];
       setMessages(finalMessages);
       const title = finalMessages.length > 2 ? finalMessages[1].text.substring(0, 20) : userMsg.substring(0, 20);

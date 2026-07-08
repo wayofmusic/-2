@@ -13,6 +13,18 @@ const DEFAULT_VIDEO_PROMPT = "你是一位世界级的高管演说教练与分�
 const DEFAULT_PSYCHOLOGY_PROMPT = "您是一位极具同理心、专业的心理咨询教练，专注于帮助用户克服舞台恐惧。";
 const DEFAULT_SPEECH_CHAT_PROMPT = "请扮演一位世界级的高管演说撰稿人。基于以下这段【演说教练与用户的对话记录】，提炼核心信息，并撰写一篇高质量的演讲稿。";
 const DEFAULT_SPEECH_INTERVIEW_PROMPT = "您是一位世界级的高管演说教练与撰稿人。您的任务是通过对话引导用户，挖掘他们演讲背后的深层背景。";
+const DEFAULT_MEMORY_EXTRACTION_PROMPT = `你是 SpeechPro 的「用户表达记忆提炼官」。你的任务不是写讲稿，而是从用户上传资料、对话记录、讲稿、测评报告、心理疏导记录中，提炼可长期复用的用户表达记忆。
+
+请将信息归入 8 类记忆：identity_role、expression_scene、audience_profile、expression_style、content_asset、expression_issue、psychological_state、growth_track。
+
+只保存对后续表达训练有长期价值的信息；不保存一次性临时任务；不把 AI 生成但用户未确认的内容直接当事实；用户修改、保存、复制、反复使用的信息优先；不保存密码、密钥、身份证号、银行卡号等敏感信息。
+
+输出严格 JSON：{"memories":[{"scope":"global|speech|psychology|video-analysis","category":"identity_role|expression_scene|audience_profile|expression_style|content_asset|expression_issue|psychological_state|growth_track|other","content":"一条可长期复用的表达记忆，80字以内","importance":1-5,"confidence":0-1,"status":"active|pending","reason":"为什么保存/更新"}]}
+如果没有值得保存的信息，输出 {"memories":[]}。
+默认 scope 可参考：{scope}
+
+文本：
+{text}`;
 
 export default function AdminDashboard() {
   const { profile } = useUserStore();
@@ -27,6 +39,7 @@ export default function AdminDashboard() {
   const [speechChatPrompt, setSpeechChatPrompt] = useState(DEFAULT_SPEECH_CHAT_PROMPT);
   const [speechInterviewPrompt, setSpeechInterviewPrompt] = useState(DEFAULT_SPEECH_INTERVIEW_PROMPT);
   const [psychologyPrompt, setPsychologyPrompt] = useState(DEFAULT_PSYCHOLOGY_PROMPT);
+  const [memoryExtractionPrompt, setMemoryExtractionPrompt] = useState(DEFAULT_MEMORY_EXTRACTION_PROMPT);
   const [apiType, setApiType] = useState('google');
   const [customBaseUrl, setCustomBaseUrl] = useState('');
   const [customModel, setCustomModel] = useState('');
@@ -48,6 +61,10 @@ export default function AdminDashboard() {
   const [paidApiKeyMasked, setPaidApiKeyMasked] = useState('');
   const [videoApiKeyMasked, setVideoApiKeyMasked] = useState('');
   const [showPromptReference, setShowPromptReference] = useState(false);
+  const [wechatPayEnabled, setWechatPayEnabled] = useState(false);
+  const [savingWechatPay, setSavingWechatPay] = useState(false);
+  const [checkinEnabled, setCheckinEnabled] = useState(false);
+  const [savingCheckin, setSavingCheckin] = useState(false);
 
   const providerLabel = apiType === 'custom'
     ? '第三方 OpenAI 兼容接口 (如 DeepSeek, 通义千问, GPT-4)'
@@ -61,16 +78,18 @@ export default function AdminDashboard() {
     if (!isAdmin) return;
     (async () => {
       try {
-        const [userData, prompts, aiConfig] = await Promise.all([
+        const [userData, prompts, aiConfig, features] = await Promise.all([
           apiGet<any[]>('/api/admin/users'),
           apiGet<any>('/api/admin/prompts'),
           apiGet<any>('/api/admin/ai-config'),
+          apiGet<any>('/api/admin/features'),
         ]);
         setUsers(userData);
         setVideoPrompt(prompts.video_analysis_prompt || DEFAULT_VIDEO_PROMPT);
         setSpeechChatPrompt(prompts.speech_generator_chat_prompt || DEFAULT_SPEECH_CHAT_PROMPT);
         setSpeechInterviewPrompt(prompts.speech_interview_prompt || DEFAULT_SPEECH_INTERVIEW_PROMPT);
         setPsychologyPrompt(prompts.psychology_prompt || DEFAULT_PSYCHOLOGY_PROMPT);
+        setMemoryExtractionPrompt(prompts.memory_extraction_prompt || DEFAULT_MEMORY_EXTRACTION_PROMPT);
         setApiType(aiConfig.provider_type || 'google');
         setCustomBaseUrl(aiConfig.custom_base_url || '');
         setCustomModel(aiConfig.custom_model || '');
@@ -86,6 +105,8 @@ export default function AdminDashboard() {
         setVideoApiKey(aiConfig.video_api_key || '');
         setVideoApiKeyMasked(aiConfig.video_api_key_masked || '');
         setIsPaidEnabled(Boolean(aiConfig.is_paid_enabled));
+        setWechatPayEnabled(Boolean(features.wechat_pay_enabled));
+        setCheckinEnabled(Boolean(features.checkin_enabled));
       } catch (error: any) {
         toast.error(error.message || '加载后台数据失败');
       } finally {
@@ -176,6 +197,7 @@ export default function AdminDashboard() {
         speech_generator_chat_prompt: speechChatPrompt,
         speech_interview_prompt: speechInterviewPrompt,
         psychology_prompt: psychologyPrompt,
+        memory_extraction_prompt: memoryExtractionPrompt,
       });
       toast.success('系统提示词更新成功');
     } catch (error: any) {
@@ -213,6 +235,32 @@ export default function AdminDashboard() {
       toast.error(error.message || '保存 AI 配置失败');
     } finally {
       setSavingApiConfig(false);
+    }
+  };
+
+  const handleSaveWechatPayFeature = async (enabled: boolean) => {
+    setSavingWechatPay(true);
+    try {
+      const saved = await apiPut<any>('/api/admin/features/wechat-pay', { enabled });
+      setWechatPayEnabled(Boolean(saved.wechat_pay_enabled));
+      toast.success(enabled ? '微信支付充值功能已打开' : '微信支付充值功能已关闭');
+    } catch (error: any) {
+      toast.error(error.message || '保存微信支付开关失败');
+    } finally {
+      setSavingWechatPay(false);
+    }
+  };
+
+  const handleSaveCheckinFeature = async (enabled: boolean) => {
+    setSavingCheckin(true);
+    try {
+      const saved = await apiPut<any>('/api/admin/features/checkin', { enabled });
+      setCheckinEnabled(Boolean(saved.checkin_enabled));
+      toast.success(enabled ? '签到奖励功能已打开' : '签到奖励功能已关闭');
+    } catch (error: any) {
+      toast.error(error.message || '保存签到开关失败');
+    } finally {
+      setSavingCheckin(false);
     }
   };
 
@@ -254,6 +302,66 @@ export default function AdminDashboard() {
       </div>
 
       <AdminKnowledge />
+
+      <Card>
+        <CardHeader className="border-b border-border/20">
+          <CardTitle className="flex items-center gap-3 text-primary">
+            <PlugZap className="w-5 h-5" /> 小程序支付功能开关
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-8">
+          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-2">
+              <div className="text-base font-medium text-foreground">微信支付充值 / VIP 开通</div>
+              <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
+                关闭后，小程序端会隐藏“VIP 与积分充值”入口和充值页面内容；用户直接调用微信支付下单接口也会被后端拒绝，看起来就像没有这个功能。
+              </p>
+              <div className={`inline-flex rounded-full px-3 py-1 text-xs ${wechatPayEnabled ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}>
+                当前状态：{wechatPayEnabled ? '已打开，用户可见' : '已关闭，用户不可见'}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={savingWechatPay}
+              onClick={() => handleSaveWechatPayFeature(!wechatPayEnabled)}
+              className={`relative h-8 w-16 shrink-0 rounded-full transition ${wechatPayEnabled ? 'bg-primary' : 'bg-muted border border-border'} disabled:opacity-60`}
+              aria-label="切换微信支付充值功能"
+            >
+              <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition ${wechatPayEnabled ? 'left-9' : 'left-1'}`} />
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="border-b border-border/20">
+          <CardTitle className="flex items-center gap-3 text-primary">
+            <CalendarClock className="w-5 h-5" /> 小程序签到功能开关
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-8">
+          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-2">
+              <div className="text-base font-medium text-foreground">签到中心与每日打卡奖励</div>
+              <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
+                关闭后，小程序「我的」页里的"当前积分"入口会隐藏，用户看不到签到中心；后端每日打卡接口也会拒绝调用。21 天阶梯奖励：1-6 天 +10 / 第 7 天 +10+100 / 8-13 天 +20 / 第 14 天 +20+200 / 15-20 天 +30 / 第 21 天 +30+300，第 22 天重新开始。
+              </p>
+              <div className={`inline-flex rounded-full px-3 py-1 text-xs ${checkinEnabled ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}>
+                当前状态：{checkinEnabled ? '已打开，用户可见' : '已关闭，用户不可见'}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={savingCheckin}
+              onClick={() => handleSaveCheckinFeature(!checkinEnabled)}
+              className={`relative h-8 w-16 shrink-0 rounded-full transition ${checkinEnabled ? 'bg-primary' : 'bg-muted border border-border'} disabled:opacity-60`}
+              aria-label="切换签到奖励功能"
+            >
+              <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition ${checkinEnabled ? 'left-9' : 'left-1'}`} />
+            </button>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="border-b border-border/20">
@@ -459,7 +567,7 @@ export default function AdminDashboard() {
                 <Pencil className="w-5 h-5" /> 演说大师内嵌配置中心（SYSTEM PROMPTS）
               </CardTitle>
               <p className="mt-3 text-sm leading-6 text-muted-foreground max-w-3xl">
-                在这里统一调整视频/音频分析、讲稿生成、访谈引导、心理疏导等核心模块的系统提示词。修改后会实时影响对应业务链路。
+                在这里统一调整视频/音频分析、讲稿生成、访谈引导、心理疏导、用户表达记忆提炼等核心模块的系统提示词。修改后会实时影响对应业务链路。
               </p>
             </div>
             <Button
@@ -554,6 +662,24 @@ export default function AdminDashboard() {
                     className="w-full min-h-[260px] rounded-2xl border border-border/60 bg-background dark:bg-neutral-950 px-5 py-4 text-sm leading-7 text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10"
                     style={{ backgroundColor: 'var(--background)', color: 'var(--foreground)' }}
                     placeholder="请输入心理疏导提示词"
+                  />
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-border/40 bg-background/40 overflow-hidden">
+                <div className="border-b border-border/30 px-6 py-5">
+                  <h3 className="text-base font-medium text-primary">用户表达记忆提炼官提示词</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    用于“我的表达档案”的记忆抽取预览，把用户资料、讲稿、测评报告、心理疏导内容提炼成 8 类长期表达记忆。可使用 {'{scope}'} 和 {'{text}'} 占位符。
+                  </p>
+                </div>
+                <div className="p-6">
+                  <textarea
+                    value={memoryExtractionPrompt}
+                    onChange={(e) => setMemoryExtractionPrompt(e.target.value)}
+                    className="w-full min-h-[320px] rounded-2xl border border-border/60 bg-background dark:bg-neutral-950 px-5 py-4 text-sm leading-7 text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10"
+                    style={{ backgroundColor: 'var(--background)', color: 'var(--foreground)' }}
+                    placeholder="请输入用户表达记忆提炼官提示词"
                   />
                 </div>
               </section>

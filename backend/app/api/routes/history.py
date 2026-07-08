@@ -9,7 +9,7 @@ from app.models.user import User
 from app.schemas.history import ChatSessionCreate, ChatSessionPublic, ChatSessionUpdate
 
 router = APIRouter()
-VALID_TYPES = {"speech", "psychology", "video-analysis"}
+VALID_TYPES = {"speech", "speech-quick", "psychology", "video-analysis"}
 
 
 def _validate_type(history_type: str) -> None:
@@ -77,3 +77,20 @@ def update_history(
     db.commit()
     session = db.scalar(select(ChatSession).where(ChatSession.id == session.id).options(selectinload(ChatSession.messages)))
     return ChatSessionPublic.model_validate(session)
+
+
+@router.delete("/{history_type}/{session_id}")
+def delete_history(
+    history_type: str,
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    _validate_type(history_type)
+    session = db.scalar(select(ChatSession).where(ChatSession.id == session_id, ChatSession.user_id == current_user.id))
+    if not session:
+        raise HTTPException(status_code=404, detail="History session not found")
+
+    db.delete(session)
+    db.commit()
+    return {"ok": True}

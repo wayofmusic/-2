@@ -1,0 +1,78 @@
+<view class="container {{themeClass}}">
+  <!-- 顶部标题 -->
+  <view class="header">
+    <view class="header-title">整理生成正式讲稿</view>
+  </view>
+
+  <!-- 对话要点卡片 -->
+  <view class="card summary-card">
+    <view class="card-title">📝 您的讲稿要点</view>
+    <view class="summary-content">
+      <view class="summary-item" wx:for="{{summaryPoints}}" wx:key="index">
+        <text class="summary-bullet">•</text>
+        <text class="summary-text">{{item}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 生成参数（可选） -->
+  <view class="card params-card">
+    <view class="card-title">⚙️ 生成参数</view>
+    <view class="param-row">
+      <text class="param-label">预计时长</text>
+      <picker mode="selector" range="{{durationOptions}}" value="{{durationIndex}}" bindchange="onDurationChange">
+        <view class="picker-value">{{durationOptions[durationIndex]}}</view>
+      </picker>
+    </view>
+    <view class="param-row" wx:if="{{showCustomDuration}}">
+      <text class="param-label">自定义时长</text>
+      <input 
+        class="custom-input" 
+        placeholder="例如：45分钟、1.5小时" 
+        value="{{customDuration}}" 
+        bindinput="handleCustomDurationInput"
+      />
+    </view>
+    <view class="param-row">
+      <text class="param-label">演讲风格</text>
+      <picker mode="selector" range="{{styleOptions}}" value="{{styleIndex}}" bindchange="onStyleChange">
+        <view class="picker-value">{{styleOptions[styleIndex]}}</view>
+      </picker>
+    </view>
+  </view>
+
+  <!-- 生成按钮 -->
+  <view class="action-area" wx:if="{{!generatedScript}}">
+    <button class="generate-btn" loading="{{generating}}" disabled="{{generating}}" bindtap="generateScript">
+      {{generating ? '专家正在整理讲稿...' : '生成正式讲稿'}}
+    </button>
+  </view>
+
+  <!-- 生成结果 -->
+  <view class="card result-card" wx:if="{{generatedScript}}">
+    <view class="card-title">✨ 正式讲稿</view>
+    <view class="result-content markdown-body">
+      <block wx:for="{{generatedScriptBlocks}}" wx:key="index" wx:for-item="block">
+        <view wx:if="{{block.type === 'divider'}}" class="{{block.className}}"></view>
+        <view wx:elif="{{block.type === 'list'}}" class="{{block.className}}">
+          <view wx:for="{{block.items}}" wx:key="index" wx:for-item="listItem" class="md-list-item">
+            <text class="md-list-marker">{{listItem.marker}}</text>
+            <view class="md-list-content">
+              <text wx:for="{{listItem.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:elif="{{block.type === 'quote'}}" class="{{block.className}}">
+          <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+        </view>
+        <view wx:else class="{{block.className}}">
+          <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+        </view>
+      </block>
+    </view>
+    <view class="action-buttons">
+      <button class="secondary-btn" bindtap="copyScript">复制讲稿</button>
+      <button class="secondary-btn" bindtap="regenerate">重新生成</button>
+    </view>
+  </view>
+</view>

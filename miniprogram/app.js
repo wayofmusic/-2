@@ -15,7 +15,9 @@ App({
     themeMode: 'system',
     systemTheme: 'light',
     activeTheme: 'light',
-    themeClass: 'theme-light'
+    themeClass: 'theme-light',
+    speechChatMessages: [],
+    speechChatSessionId: ''
   },
 
   onLaunch() {

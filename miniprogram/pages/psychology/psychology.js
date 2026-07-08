@@ -1,9 +1,11 @@
 const { ensureLogin } = require('../../utils/auth')
-const { psychologyChatStream, listHistory, createHistory, updateHistory } = require('../../utils/api')
+const { psychologyChatStream, listHistory, createHistory, updateHistory, deleteHistory, fetchMe } = require('../../utils/api')
 const { messageWithMarkdown } = require('../../utils/markdown')
+const { applyChromeTheme } = require('../../utils/theme')
+const { decorateConversationSession, buildConversationExportText } = require('../../utils/history-manager')
 
 const SYSTEM_PROMPT = '您是一位极具同理心、专业的心理咨询顾问，专注帮助用户克服舞台恐惧并建立公众演讲自信。请使用认知行为疗法和积极强化的方法，回答要简洁、实用、温暖，始终使用中文。表达像真人专家在做一对一陪伴，不要提到AI、模型或机器人。'
-const WELCOME_TEXT = '您好，我是您的专属心理顾问。对公开演讲感到紧张是完全正常的。你可以先告诉我：想到这次演讲时，你最担心的是什么？'
+const WELCOME_TEXT = '上台前紧张是很正常的。我们先从一个具体担心开始：你最担心什么？'
 
 function historyTitle(messages) {
   const firstUser = (messages || []).find((m) => m.role === 'user' && m.text)
@@ -22,7 +24,7 @@ function toHistoryPayload(messages) {
 }
 
 function fromHistoryMessages(items) {
-  const messages = [messageWithMarkdown('assistant', WELCOME_TEXT)]
+  const messages = []
   ;(items || []).forEach((item) => {
     if (!item.content) return
     messages.push(messageWithMarkdown(item.role === 'assistant' || item.role === 'model' ? 'assistant' : 'user', item.content))
@@ -38,26 +40,39 @@ Page({
     historyLoading: false,
     activeSessionId: '',
     historyItems: [],
-    messages: [messageWithMarkdown('assistant', WELCOME_TEXT)]
+    historyPanelVisible: false,
+    historyExportingId: '',
+    historyDeletingId: '',
+    messages: []
   },
 
   onShow() {
     const app = getApp()
     if (app.getThemeState) this.setData(app.getThemeState())
+    if (app.getThemeState) {
+      applyChromeTheme(app.getThemeState().activeTheme || 'light')
+    } else {
+      applyChromeTheme('light')
+    }
     if (!this.data.loading) this.newSession()
     ensureLogin().then(() => this.loadHistory()).catch(() => {
-      wx.navigateTo({ url: '/pages/login/login' })
-    })
+ wx.showToast({ title: '登录失败，请稍后重试', icon: 'none' })
+ })
   },
 
   handleInput(e) {
     this.setData({ input: e.detail.value })
   },
 
+  useQuickText(e) {
+    const text = e.currentTarget.dataset.text || ''
+    this.setData({ input: text })
+  },
+
   loadHistory() {
     this.setData({ historyLoading: true })
     return listHistory('psychology')
-      .then((historyItems) => this.setData({ historyItems }))
+      .then((historyItems) => this.setData({ historyItems: (historyItems || []).map((item) => decorateConversationSession(item, { defaultTitle: '演说信念辅导', emptySummary: '暂无辅导摘要' })) }))
       .catch(() => null)
       .finally(() => this.setData({ historyLoading: false }))
   },
@@ -76,15 +91,61 @@ Page({
   },
 
   showHistory() {
-    if (!this.data.historyItems.length) {
-      wx.showToast({ title: '暂无历史疏导', icon: 'none' })
-      return
-    }
-    wx.showActionSheet({
-      itemList: this.data.historyItems.slice(0, 6).map((item) => item.title || '未命名记录'),
+    this.setData({ historyPanelVisible: true })
+    if (!this.data.historyItems.length && !this.data.historyLoading) this.loadHistory()
+  },
+
+  closeHistoryPanel() {
+    this.setData({ historyPanelVisible: false })
+  },
+
+  stopPropagation() {},
+
+  findHistoryById(id) {
+    return (this.data.historyItems || []).find((item) => item.id === id)
+  },
+
+  openHistoryById(e) {
+    const session = this.findHistoryById(e.currentTarget.dataset.id)
+    if (!session) return
+    this.openHistory(session)
+    this.closeHistoryPanel()
+  },
+
+  exportHistoryById(e) {
+    const session = this.findHistoryById(e.currentTarget.dataset.id)
+    if (!session) return
+    this.setData({ historyExportingId: session.id })
+    wx.setClipboardData({
+      data: buildConversationExportText(session, '演说信念'),
+      success: () => wx.showToast({ title: '已复制完整记录', icon: 'success' }),
+      fail: () => wx.showToast({ title: '导出失败，请重试', icon: 'none' }),
+      complete: () => this.setData({ historyExportingId: '' })
+    })
+  },
+
+  deleteHistoryById(e) {
+    const session = this.findHistoryById(e.currentTarget.dataset.id)
+    if (!session || this.data.historyDeletingId) return
+    wx.showModal({
+      title: '删除辅导记录？',
+      content: '删除后不可恢复。',
+      confirmText: '删除',
+      confirmColor: '#d84a3a',
       success: (res) => {
-        const session = this.data.historyItems[res.tapIndex]
-        if (session) this.openHistory(session)
+        if (!res.confirm) return
+        this.setData({ historyDeletingId: session.id })
+        deleteHistory('psychology', session.id)
+          .then(() => {
+            const nextData = { historyItems: (this.data.historyItems || []).filter((item) => item.id !== session.id), historyDeletingId: '' }
+            if (this.data.activeSessionId === session.id) Object.assign(nextData, { activeSessionId: '', messages: [], input: '' })
+            this.setData(nextData)
+            wx.showToast({ title: '已删除', icon: 'success' })
+          })
+          .catch((err) => {
+            this.setData({ historyDeletingId: '' })
+            wx.showToast({ title: err.message || '删除失败', icon: 'none' })
+          })
       }
     })
   },
@@ -101,7 +162,7 @@ Page({
     this.setData({
       activeSessionId: '',
       input: '',
-      messages: [messageWithMarkdown('assistant', WELCOME_TEXT)]
+      messages: []
     })
   },
 
@@ -130,6 +191,7 @@ Page({
     )
       .then((res) => {
         updateAssistant(res.text || '我听到了，我们可以继续慢慢拆解这个担心。')
+        fetchMe().then((user) => { getApp().globalData.user = user }).catch(() => null)
         this.persistHistory(this.data.messages)
       })
       .catch((err) => {

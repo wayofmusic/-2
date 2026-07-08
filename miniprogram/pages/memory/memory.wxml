@@ -1,0 +1,48 @@
+<view class="container {{themeClass}}">
+  <view class="hero">
+    <page-banner theme-class="{{themeClass}}" />
+    <view class="title">我的表达档案</view>
+    <view class="subtitle">记录身份、场景、听众、素材、问题和成长轨迹，让每一次训练都沉淀为下一次进步。</view>
+  </view>
+
+  <view class="card form-card">
+    <view class="card-title">新增记忆</view>
+    <view class="selector-row">
+      <picker mode="selector" range="{{scopeOptions}}" range-key="label" value="{{scopeIndex}}" bindchange="onScopeChange">
+        <view class="picker-box">{{scopeOptions[scopeIndex].label}}</view>
+      </picker>
+      <picker mode="selector" range="{{categoryOptions}}" range-key="label" value="{{categoryIndex}}" bindchange="onCategoryChange">
+        <view class="picker-box">{{categoryOptions[categoryIndex].label}}</view>
+      </picker>
+      <picker mode="selector" range="{{importanceOptions}}" value="{{importanceIndex}}" bindchange="onImportanceChange">
+        <view class="picker-box">{{importanceOptions[importanceIndex]}}星</view>
+      </picker>
+    </view>
+    <textarea class="memory-input" placeholder="例如：我是创业者，经常做客户提案；最近测评显示结尾行动召唤偏弱。" value="{{form.content}}" bindinput="onContentInput" maxlength="1000" />
+    <button class="primary-btn" loading="{{saving}}" disabled="{{saving || !form.content}}" bindtap="saveMemory">保存记忆</button>
+  </view>
+
+  <view class="section-head">
+    <view class="section-title">已保存记忆</view>
+    <button class="refresh-btn" loading="{{loading}}" bindtap="loadMemories">刷新</button>
+  </view>
+
+  <view wx:if="{{!loading && !memories.length}}" class="card empty-card">
+    <view class="empty-icon">🧠</view>
+    <view class="card-title">还没有记忆</view>
+    <view class="card-desc">先保存一条身份或表达偏好，后续生成讲稿会自动参考。</view>
+  </view>
+
+  <view wx:for="{{memories}}" wx:key="id" class="card memory-card">
+    <view class="tag-row">
+      <text class="tag primary">{{item.scopeLabel}}</text>
+      <text class="tag">{{item.categoryLabel}}</text>
+      <text class="tag">{{item.importance}}星</text>
+    </view>
+    <view class="memory-content">{{item.content}}</view>
+    <view class="action-row">
+      <button class="secondary-btn" data-id="{{item.id}}" bindtap="archiveMemory">归档</button>
+      <button class="secondary-btn danger" data-id="{{item.id}}" bindtap="removeMemory">删除</button>
+    </view>
+  </view>
+</view>

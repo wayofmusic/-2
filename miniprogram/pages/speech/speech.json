@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "讲稿生成"
+  "navigationBarTitleText": "讲稿生成",
+  "usingComponents": {
+    "page-banner": "/components/page-banner/page-banner"
+  }
 }

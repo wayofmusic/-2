@@ -24,3 +24,13 @@ class PsychologyChatRequest(BaseModel):
 
 class AITextResponse(BaseModel):
     text: str
+
+
+class SpeechReadinessCheckRequest(BaseModel):
+    messages: list[ChatMessageInput] = Field(min_length=1)
+
+
+class SpeechReadinessResponse(BaseModel):
+    is_ready: bool
+    missing_aspects: list[str]
+    suggestion: str

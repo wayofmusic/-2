@@ -106,7 +106,11 @@ export function mapUser(user: RawUser): ApiUser {
   };
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+interface ApiRequestOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
+async function request<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
@@ -117,10 +121,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 20000);
+  const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs ?? 20000);
   let response: Response;
   try {
-    response = await fetch(path, { ...options, headers, signal: controller.signal });
+    const { timeoutMs: _timeoutMs, ...fetchOptions } = options;
+    response = await fetch(path, { ...fetchOptions, headers, signal: controller.signal });
   } catch (error: any) {
     if (error?.name === 'AbortError') {
       throw new Error('请求超时，请检查网络后重试');
@@ -175,6 +180,13 @@ export async function updateMyProfile(payload: { displayName?: string; theme?: '
   return mapUser(result);
 }
 
+export async function uploadMyAvatar(file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  const result = await request<RawUser>('/api/me/avatar', { method: 'POST', body: form });
+  return mapUser(result);
+}
+
 export async function updateMyPassword(currentPassword: string, newPassword: string) {
   return request<{ message: string }>('/api/me/password', {
     method: 'PATCH',
@@ -221,6 +233,61 @@ export async function apiPatch<T>(path: string, body?: unknown) {
 }
 export async function apiDelete<T>(path: string) { return request<T>(path, { method: 'DELETE' }); }
 
+export interface UserMemory {
+  id: string;
+  user_id: string;
+  scope: string;
+  category: string;
+  content: string;
+  source: string;
+  importance: number;
+  confidence: number;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function listMemories(scope?: string) {
+  const query = scope ? `?scope=${encodeURIComponent(scope)}` : '';
+  return apiGet<UserMemory[]>(`/api/memories${query}`);
+}
+
+export async function createMemory(payload: { scope: string; category: string; content: string; importance: number; status?: string; confidence?: number; source?: string }) {
+  return apiPost<UserMemory>('/api/memories', { ...payload, source: payload.source || 'manual', status: payload.status || 'active', confidence: payload.confidence ?? 1 });
+}
+
+export interface MemoryExtractCandidate {
+  scope: string;
+  category: string;
+  content: string;
+  importance: number;
+  confidence: number;
+  reason: string;
+}
+
+export async function extractMemoryPreview(payload: { scope: string; text: string }) {
+  return request<{ memories: MemoryExtractCandidate[] }>('/api/memories/extract-preview', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    timeoutMs: 90000,
+  });
+}
+
+export async function extractMemoryUploadPreview(scope: string, file: File) {
+  const form = new FormData();
+  form.append('scope', scope);
+  form.append('file', file);
+  return request<{ memories: MemoryExtractCandidate[] }>('/api/memories/extract-upload-preview', { method: 'POST', body: form, timeoutMs: 90000 });
+}
+
+export async function updateMemory(memoryId: string, payload: Partial<{ scope: string; category: string; content: string; importance: number; status: string }>) {
+  return apiPatch<UserMemory>(`/api/memories/${memoryId}`, payload);
+}
+
+export async function deleteMemory(memoryId: string) {
+  return apiDelete<{ ok: boolean }>(`/api/memories/${memoryId}`);
+}
+
 
 export interface AIMessagePayload { role: 'user' | 'assistant' | 'system' | 'model'; content: string; }
 
@@ -233,7 +300,86 @@ export async function speechChat(systemInstruction: string, messages: AIMessageP
 }
 
 export async function speechFinalize(prompt: string) {
-  return apiPost<{ text: string }>('/api/ai/speech/finalize', { prompt });
+  // AI 生成讲稿可能需要较长时间，设置 60 秒超时
+  return request<{ text: string }>('/api/ai/speech/finalize', {
+    method: 'POST',
+    body: JSON.stringify({ prompt }),
+    timeoutMs: 60000,
+  });
+}
+
+// 流式输出：聊天对话
+export async function* speechChatStream(
+  systemInstruction: string,
+  messages: AIMessagePayload[],
+  userMessage: string
+): AsyncGenerator<string, void, unknown> {
+  const token = getStoredToken();
+  const response = await fetch('/api/ai/speech/chat/stream', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      system_instruction: systemInstruction,
+      messages,
+      user_message: userMessage,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || `HTTP ${response.status}`);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('No response body');
+
+  const decoder = new TextDecoder();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, { stream: true });
+      if (chunk) yield chunk;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+// 流式输出：生成讲稿
+export async function* speechFinalizeStream(prompt: string): AsyncGenerator<string, void, unknown> {
+  const token = getStoredToken();
+  const response = await fetch('/api/ai/speech/finalize/stream', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ prompt }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || `HTTP ${response.status}`);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('No response body');
+
+  const decoder = new TextDecoder();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, { stream: true });
+      if (chunk) yield chunk;
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 export async function psychologyChat(systemInstruction: string, messages: AIMessagePayload[], userMessage: string) {
@@ -277,8 +423,12 @@ export async function completeMediaUpload(uploadId: string, etag?: string) {
 }
 
 export async function analyzeUploadedMedia(uploadId: string, prompt: string) {
-  return apiPost<{ text: string }>('/api/media/analysis', {
-    upload_id: uploadId,
-    prompt,
+  return request<{ text: string }>('/api/media/analysis', {
+    method: 'POST',
+    body: JSON.stringify({
+      upload_id: uploadId,
+      prompt,
+    }),
+    timeoutMs: 180000,
   });
 }

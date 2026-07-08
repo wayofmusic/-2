@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "视频测评"
+  "navigationBarTitleText": "视频测评",
+  "usingComponents": {
+    "page-banner": "/components/page-banner/page-banner"
+  }
 }

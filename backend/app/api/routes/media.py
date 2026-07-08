@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import time
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,6 +11,7 @@ from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.media import MediaUpload
+from app.models.settings import SystemPrompt
 from app.models.user import User
 from app.schemas.ai import AITextResponse
 from app.schemas.media import (
@@ -19,9 +22,11 @@ from app.schemas.media import (
     MediaUploadPublic,
 )
 from app.services.ai_proxy import analyze_media_bytes
+from app.services.prompt_security import sanitize_model_output, with_security_boundary
 from app.services.object_storage import ObjectStorageService
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 ALLOWED_MEDIA_TYPES = {
     "video/mp4",
@@ -102,6 +107,20 @@ def complete_upload(
     )
 
 
+def _compose_video_prompt(db: Session, fallback_prompt: str) -> str:
+    prompts = db.get(SystemPrompt, 1)
+    admin_prompt = (prompts.video_analysis_prompt or '').strip() if prompts else ''
+    fallback_prompt = (fallback_prompt or '').strip()
+    if not admin_prompt:
+        return with_security_boundary(fallback_prompt)
+    admin_prompt = with_security_boundary(admin_prompt)
+    if '{input}' in admin_prompt:
+        return admin_prompt.replace('{input}', fallback_prompt)
+    if not fallback_prompt:
+        return admin_prompt
+    return f"{admin_prompt}\n\n【本次视频/音频分析补充要求】\n{fallback_prompt}"
+
+
 @router.post("/analysis", response_model=AITextResponse)
 def analyze_uploaded_media(
     payload: MediaAnalysisRequest,
@@ -121,7 +140,14 @@ def analyze_uploaded_media(
 
     service = ObjectStorageService()
     file_bytes = service.download_bytes(object_key=upload.object_key)
-    text = analyze_media_bytes(payload.prompt, file_bytes, filename=upload.original_filename, mime_type=upload.mime_type)
+    analysis_prompt = _compose_video_prompt(db, payload.prompt)
+    text = sanitize_model_output(analyze_media_with_retries(
+        analysis_prompt,
+        file_bytes,
+        filename=upload.original_filename,
+        mime_type=upload.mime_type,
+        upload_id=str(upload.id),
+    ))
 
     current_user.points -= token_cost
     current_user.credits += token_cost
@@ -130,6 +156,40 @@ def analyze_uploaded_media(
     db.add(upload)
     db.commit()
     return AITextResponse(text=text)
+
+
+def analyze_media_with_retries(
+    prompt: str,
+    file_bytes: bytes,
+    *,
+    filename: str,
+    mime_type: str,
+    upload_id: str,
+) -> str:
+    last_exc: Exception | None = None
+    for attempt in range(1, 4):
+        try:
+            return analyze_media_bytes(prompt, file_bytes, filename=filename, mime_type=mime_type)
+        except HTTPException as exc:
+            last_exc = exc
+            retryable = exc.status_code in {502, 503, 504}
+            logger.warning(
+                "media analysis attempt failed upload_id=%s attempt=%s status=%s detail=%s",
+                upload_id,
+                attempt,
+                exc.status_code,
+                str(exc.detail)[:500],
+            )
+            if not retryable or attempt >= 3:
+                raise
+            time.sleep(attempt * 2)
+        except Exception as exc:
+            last_exc = exc
+            logger.exception("media analysis unexpected failure upload_id=%s attempt=%s", upload_id, attempt)
+            if attempt >= 3:
+                raise HTTPException(status_code=502, detail="媒体分析服务暂时不可用，请稍后重试") from exc
+            time.sleep(attempt * 2)
+    raise HTTPException(status_code=502, detail="媒体分析服务暂时不可用，请稍后重试") from last_exc
 
 
 def settings_storage_provider() -> str:

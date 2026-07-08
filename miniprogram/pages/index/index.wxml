@@ -3,11 +3,11 @@
     <view class="eyebrow">专家演说训练</view>
     <view class="title">把临场表达，训练成你的优势</view>
     <view class="subtitle">讲稿生成、视频测评、心理疏导，一站式提升演讲与上台表现。</view>
-    <view wx:if="{{user}}" class="hero-metrics">
-      <view><text>{{user.points}}</text><text>可用积分</text></view>
+    <view wx:if="{{user}}" class="hero-metrics" bindtap="goCheckin">
+      <view><text>{{user.points}}</text><text>可用积分 ›</text></view>
       <view><text>{{user.tier === 'vip' ? 'VIP' : '普通'}}</text><text>当前身份</text></view>
     </view>
-    <button wx:if="{{user}}" class="hero-checkin-btn" loading="{{checkingIn}}" disabled="{{checkedInToday || checkingIn}}" bindtap="dailyCheckIn">{{checkInText}}</button>
+    <button wx:if="{{user}}" class="hero-checkin-btn" loading="{{checkingIn}}" disabled="{{checkingIn}}" bindtap="goCheckin">每日打卡 +10</button>
   </view>
 
   <view wx:if="{{!user}}" class="card login-card">

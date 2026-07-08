@@ -1,0 +1,233 @@
+<view class="container {{themeClass}}">
+  <!-- 首页：演说讲稿生成 -->
+  <block wx:if="{{stage === 'landing'}}">
+    <scroll-view class="landing-scroll" scroll-y="true">
+      <view class="hero asset-hero">
+        <image class="hero-bg-img hero-bg-light" src="/assets/speech/top-banner.jpg" mode="aspectFill" />
+        <image class="hero-bg-img hero-bg-dark" src="/assets/speech/top-banner-dark.jpg" mode="aspectFill" />
+        <view class="hero-copy">
+          <view class="hero-title">演说讲稿生成</view>
+          <view class="hero-subtitle">把零散想法，梳理成有力量的正式表达</view>
+          <view class="hero-tags">
+            <text class="hero-tag">理清思路</text>
+            <text class="hero-tag">打动听众</text>
+            <text class="hero-tag">提升表达</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="expert-card asset-card">
+        <view class="expert-head">
+          <image class="expert-avatar-img" src="/assets/speech/expert-avatar.png" mode="aspectFit" />
+          <view class="expert-title-wrap">
+            <view class="expert-name">演说专家 <text class="spark">✦</text></view>
+            <view class="expert-role">一对一帮你拆解主题、听众与行动目标</view>
+          </view>
+        </view>
+        <view class="expert-intro">您好！开始前，我们先把这 3 个关键信息梳理清楚：</view>
+        <view class="question-list">
+          <view class="question-item" data-text="这次演讲的主题是什么？" bindtap="useQuestionHint">
+            <image class="question-icon-img" src="/assets/speech/icon-target.png" mode="aspectFit" />
+            <text class="question-text">这次演讲的主题是什么？</text>
+            <text class="question-arrow">›</text>
+          </view>
+          <view class="question-item" data-text="听众是谁？" bindtap="useQuestionHint">
+            <image class="question-icon-img" src="/assets/speech/icon-audience.png" mode="aspectFit" />
+            <text class="question-text">听众是谁？</text>
+            <text class="question-arrow">›</text>
+          </view>
+          <view class="question-item" data-text="您希望他们听完后产生什么行动？" bindtap="useQuestionHint">
+            <image class="question-icon-img" src="/assets/speech/icon-action.png" mode="aspectFit" />
+            <text class="question-text">您希望他们听完后产生什么行动？</text>
+            <text class="question-arrow">›</text>
+          </view>
+        </view>
+        <view class="expert-tip">提供越多信息，生成的内容越贴合您的需求</view>
+      </view>
+
+      <view class="idea-card compact-idea-card" bindtap="startExpertChat">
+        <view class="idea-head">
+          <view class="idea-title">✍️ 请输入您的想法</view>
+          <button class="outline-btn" catchtap="startExpertChat">📋 梳理讲稿</button>
+        </view>
+        <view class="idea-preview">
+          <text class="idea-preview-text">进入下一页后，和演说专家直接输入互动、逐步梳理讲稿。</text>
+          <text class="idea-preview-arrow">›</text>
+        </view>
+      </view>
+    </scroll-view>
+  </block>
+
+  <!-- 第二屏：和专家聊天 -->
+  <block wx:if="{{stage === 'chat'}}">
+   <view class="chat-shell {{landscapeMode ? 'is-landscape' : ''}}">
+    <!-- 横屏/平板：左侧专家信息+历史 -->
+    <view wx:if="{{landscapeMode}}" class="chat-side">
+      <view class="side-card">
+        <image class="side-avatar" src="/assets/speech/expert-avatar.png" mode="aspectFit" />
+        <view class="side-name">演说专家</view>
+        <view class="side-role">一对一帮你拆解主题、听众与行动目标</view>
+        <view class="side-status"><text class="online-dot"></text>在线</view>
+      </view>
+      <button class="side-history-btn" bindtap="showHistory">📝 辅导历史</button>
+    </view>
+
+    <!-- 右侧：主聊天区 -->
+    <view class="chat-main">
+    <view class="chat-header">
+      <button class="back-btn" bindtap="backToLanding">‹</button>
+      <view class="chat-title-wrap">
+        <view class="chat-title-line">
+          <image class="chat-title-logo" src="/assets/speech/expert-avatar.png" mode="aspectFit" />
+          <text class="chat-title">和专家聊天</text>
+        </view>
+        <view class="chat-subtitle"><text wx:if="{{!landscapeMode}}" class="online-dot"></text><text wx:if="{{!landscapeMode}}">演说专家在线 · 帮你梳理讲稿</text></view>
+      </view>
+      <button wx:if="{{!landscapeMode}}" class="history-btn" bindtap="showHistory">📝</button>
+    </view>
+
+    <scroll-view class="chat-area" scroll-y="true" scroll-into-view="{{scrollIntoView}}" scroll-with-animation="true" scroll-anchoring="true">
+      <view id="top-anchor"></view>
+      <view wx:if="{{showPinnedWelcome}}" class="pinned-welcome welcome-top-row">
+        <view class="chat-avatar pinned-avatar">
+          <image class="chat-avatar-img" src="/assets/speech/expert-avatar.png" mode="aspectFit" />
+        </view>
+        <view class="pinned-welcome-bubble">
+          <view class="pinned-welcome-name">演说专家</view>
+          <view class="pinned-welcome-text">{{welcomeText}}</view>
+        </view>
+      </view>
+      <view wx:for="{{messages}}" wx:key="index" class="chat-row {{item.role === 'user' ? 'user-row' : 'assistant-row'}}">
+        <view wx:if="{{item.role !== 'user'}}" class="chat-avatar">
+          <image class="chat-avatar-img" src="/assets/speech/expert-avatar.png" mode="aspectFit" />
+        </view>
+        <view class="bubble-wrap">
+          <view class="chat-bubble {{item.role === 'user' ? 'user-bubble' : 'assistant-bubble'}}">
+            <view class="markdown-body chat-markdown">
+              <block wx:for="{{item.blocks}}" wx:key="index" wx:for-item="block">
+                <view wx:if="{{block.type === 'divider'}}" class="{{block.className}}"></view>
+                <view wx:elif="{{block.type === 'list'}}" class="{{block.className}}">
+                  <view wx:for="{{block.items}}" wx:key="index" wx:for-item="listItem" class="md-list-item">
+                    <text class="md-list-marker">{{listItem.marker}}</text>
+                    <view class="md-list-content">
+                      <text wx:for="{{listItem.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+                    </view>
+                  </view>
+                </view>
+                <view wx:elif="{{block.type === 'quote'}}" class="{{block.className}}">
+                  <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+                </view>
+                <view wx:else class="{{block.className}}">
+                  <text wx:for="{{block.segments}}" wx:key="index" wx:for-item="segment" class="{{segment.className}}">{{segment.text}}</text>
+                </view>
+              </block>
+            </view>
+          </view>
+          <view class="bubble-time">{{item.timeText}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{quickReplies.length}}" class="quick-replies">
+        <button wx:for="{{quickReplies}}" wx:key="text" class="quick-reply" data-text="{{item.text}}" bindtap="useQuickReply">{{item.icon}} {{item.text}}</button>
+      </view>
+      <view id="bottom-anchor"></view>
+    </scroll-view>
+
+
+    <view class="input-area">
+      <view wx:if="{{canGenerate && readinessSuggestion}}" class="readiness-tip">
+        <view class="tip-icon">✨</view>
+        <text class="tip-text">{{readinessSuggestion}}</text>
+      </view>
+      <view class="composer">
+        <button class="plus-btn">＋</button>
+        <textarea
+          class="chat-input chat-textarea"
+          placeholder="继续输入，深入沟通..."
+          value="{{input}}"
+          bindinput="handleInput"
+          bindfocus="handleInputFocus"
+          bindblur="handleInputBlur"
+          confirm-type="send"
+          bindconfirm="sendMessage"
+          focus="{{inputFocus}}"
+          auto-height="true"
+          maxlength="1200"
+          show-confirm-bar="false"
+          adjust-position="false"
+          cursor-spacing="0"
+        />
+        <button class="send-btn" loading="{{chatLoading}}" disabled="{{!input || chatLoading}}" bindtap="sendMessage">➤</button>
+      </view>
+      <button wx:if="{{canGenerate}}" class="generate-strip" loading="{{chatLoading}}" disabled="{{chatLoading}}" bindtap="goToGenerate">生成正式讲稿</button>
+    </view>
+    </view>
+   </view>
+  </block>
+
+  <!-- 历史对话管理面板 -->
+  <view wx:if="{{historyPanelVisible}}" class="history-mask" catchtap="closeHistoryPanel">
+    <view class="history-panel" catchtap="noop">
+      <view class="history-panel-head">
+        <view class="history-title-wrap">
+          <view class="history-panel-title">历史对话</view>
+          <view class="history-panel-subtitle">共 {{historyItems.length}} 条 · 最近更新</view>
+        </view>
+        <button class="history-close" bindtap="closeHistoryPanel">×</button>
+      </view>
+
+      <view class="history-toolbar">
+        <view class="history-toolbar-pill">自动保存每次深度梳理</view>
+        <button class="history-refresh" loading="{{historyLoading}}" bindtap="loadHistory">刷新</button>
+      </view>
+
+      <scroll-view class="history-list" scroll-y="true">
+        <view wx:if="{{!historyLoading && !historyItems.length}}" class="history-empty">
+          <view class="history-empty-icon">📝</view>
+          <view class="history-empty-title">暂无历史对话</view>
+          <view class="history-empty-desc">完成一次演说梳理后，会自动保存到这里</view>
+        </view>
+
+        <view wx:if="{{historyLoading && !historyItems.length}}" class="history-empty">
+          <view class="history-empty-icon">⏳</view>
+          <view class="history-empty-title">正在读取历史</view>
+          <view class="history-empty-desc">请稍候...</view>
+        </view>
+
+        <view wx:for="{{historyItems}}" wx:key="id" class="history-card {{activeSessionId === item.id ? 'active' : ''}}">
+          <view class="history-card-main" data-id="{{item.id}}" bindtap="openHistoryById">
+            <view class="history-card-top">
+              <view class="history-card-title">{{item.displayTitle}}</view>
+              <view wx:if="{{item.hasGeneratedScript}}" class="history-status-tag">已生成</view>
+            </view>
+            <view class="history-card-summary">{{item.summary}}</view>
+            <view class="history-card-meta">
+              <text>{{item.updatedText}}</text>
+              <text class="history-dot">•</text>
+              <text>{{item.messageCountText}}</text>
+            </view>
+          </view>
+
+          <view class="history-card-actions">
+            <button class="history-action primary" data-id="{{item.id}}" bindtap="openHistoryById">打开</button>
+            <button class="history-action" data-id="{{item.id}}" loading="{{historyExportingId === item.id}}" bindtap="exportHistoryById">导出</button>
+            <button class="history-action danger" data-id="{{item.id}}" loading="{{historyDeletingId === item.id}}" bindtap="deleteHistoryById">删除</button>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 首次进入自动弹出的今日签到弹窗 -->
+  <view wx:if="{{showCheckInModal}}" class="checkin-mask" catchtap="closeCheckInModal">
+    <view class="checkin-modal" catchtap="noop">
+      <view class="checkin-spark">{{checkInModalState === 'done' ? '✦' : '✧'}}</view>
+      <view class="checkin-title">{{checkInModalState === 'done' ? '打卡成功' : '今日签到'}}</view>
+      <view class="checkin-reward">{{checkInModalState === 'done' ? '+' : ''}}<text class="checkin-points">{{checkInReward}}</text> 积分</view>
+      <view class="checkin-desc" wx:if="{{checkInModalState === 'done' && user}}">今日已累计打卡 {{user.checkInCount || 0}} 天</view>
+      <view class="checkin-desc" wx:else>每日签到领取，连续打卡奖励更多</view>
+      <button class="checkin-btn primary" loading="{{checkingIn}}" disabled="{{checkingIn || checkInModalState === 'done'}}" bindtap="onCheckInModalConfirm">{{checkInModalState === 'done' ? '知道了' : '立即签到'}}</button>
+      <view class="checkin-close" wx:if="{{checkInModalState !== 'done'}}" bindtap="closeCheckInModal">稍后再说</view>
+    </view>
+  </view>
+</view>

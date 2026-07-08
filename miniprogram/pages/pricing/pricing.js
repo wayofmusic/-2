@@ -1,5 +1,6 @@
 const { ensureLogin } = require('../../utils/auth')
-const { createWechatJsapiOrder, fetchPaymentOrder, fetchMe } = require('../../utils/api')
+const { createWechatJsapiOrder, fetchPaymentOrder, fetchMe, fetchAppFeatures } = require('../../utils/api')
+const { applyChromeTheme } = require('../../utils/theme')
 
 const PRODUCTS = [
   {
@@ -24,20 +25,38 @@ Page({
     payingCode: '',
     hasPaying: false,
     activeOrder: null,
-    activeOutTradeNo: ''
+    activeOutTradeNo: '',
+    wechatPayEnabled: false,
+    featureLoaded: false
   },
 
   onShow() {
     const app = getApp()
     if (app.getThemeState) this.setData(app.getThemeState())
+    if (app.getThemeState) {
+      applyChromeTheme(app.getThemeState().activeTheme || 'light')
+    } else {
+      applyChromeTheme('light')
+    }
+    fetchAppFeatures().then((features) => {
+      const enabled = !!features.wechat_pay_enabled
+      this.setData({ wechatPayEnabled: enabled, featureLoaded: true })
+      if (!enabled) {
+        wx.setNavigationBarTitle({ title: '我的账户' })
+      }
+    }).catch(() => this.setData({ wechatPayEnabled: false, featureLoaded: true }))
     ensureLogin().then(({ user }) => this.setData({ user })).catch(() => {
-      wx.navigateTo({ url: '/pages/login/login' })
-    })
+ wx.showToast({ title: '登录失败，请稍后重试', icon: 'none' })
+ })
   },
 
   startPay(e) {
     const code = e.currentTarget.dataset.code
     if (!code || this.data.payingCode) return
+    if (!this.data.wechatPayEnabled) {
+      wx.showToast({ title: '功能暂未开放', icon: 'none' })
+      return
+    }
     this.setData({ payingCode: code, hasPaying: true })
     createWechatJsapiOrder(code)
       .then((res) => {

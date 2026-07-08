@@ -83,6 +83,7 @@ cd backend && pytest      # 后端测试
 - `docs/USER_EXPRESSION_MEMORY_SYSTEM.md`：用户表达记忆。
 - `docs/XUNFEI_SPEECH_SETUP.md`：讯飞语音识别配置。
 - `docs/WECHAT_PAY_MINIPROGRAM.md`：微信小程序支付配置。
+- `docs/PAYMENT_CONFIG_HANDOFF.md`：支付配置交接、GitHub Secrets 名单和恢复步骤。
 - `docs/PRD_SPEECHPRO.md`：产品需求文档。
 
 ## 交接原则
